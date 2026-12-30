@@ -38,7 +38,7 @@ public class RealServerShutdownTests
             .GetString().Should().Be(session.DocumentUri);
         // gopls retains the on-disk error and republishes it without an open document version.
         var publication = await session.MessageAsync("textDocument/publishDiagnostics", ConversationDirection.Received,
-            frame => !frame.GetProperty("params").TryGetProperty("version", out _), afterSequence: close.Sequence);
+            HasOnDiskDiagnostics, afterSequence: close.Sequence);
         var diagnostics = session.Frame(publication).GetProperty("params");
         diagnostics.GetProperty("uri").GetString().Should().Be(session.DocumentUri);
         diagnostics.GetProperty("diagnostics").EnumerateArray().Should().ContainSingle().Which
@@ -52,6 +52,24 @@ public class RealServerShutdownTests
         exit.Sequence.Should().BeGreaterThan(shutdown.AnswerSequence!.Value);
         (await session.LifecycleAsync()).Should().Contain("process exited with code 0")
             .And.NotContain("process killed after waiting for exit");
+    }
+
+    // In 7 of 400 closes gopls first published an empty, unversioned list (#9217).
+    private static bool HasOnDiskDiagnostics(JsonElement frame)
+    {
+        var parameters = frame.GetProperty("params");
+        return !parameters.TryGetProperty("version", out _) && parameters.GetProperty("diagnostics").GetArrayLength() > 0;
+    }
+
+    [Theory]
+    [InlineData("""{"params":{"diagnostics":[]}}""", false)]
+    [InlineData("""{"params":{"version":1,"diagnostics":[{}]}}""", false)]
+    [InlineData("""{"params":{"version":1,"diagnostics":[]}}""", false)]
+    [InlineData("""{"params":{"diagnostics":[{}]}}""", true)]
+    public void GoCloseWaitsForOnDiskDiagnostics(string frame, bool expected)
+    {
+        using var json = JsonDocument.Parse(frame);
+        HasOnDiskDiagnostics(json.RootElement).Should().Be(expected);
     }
 
     [BundledServerFact]

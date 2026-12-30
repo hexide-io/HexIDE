@@ -17,7 +17,11 @@ public sealed class SliderComponentClass : InBoxComponentClass
     public override string ControlClassName => "Slider";
     public override IEnumerable<RuntimeLibrary> Libraries => [ControlLibraries.MSComctlLib];
     public override (int Width, int Height) AddedSize => (1500, 675);
-    public override (int X, int Y) DefaultExtent => throw new NotImplementedException("Slider missing extents are not measured (#1091).");
+    public override (int X, int Y) DefaultExtent => (2646, 1323);
+
+    /// <inheritdoc/>
+    public override (int X, int Y) ExtentsToWrite(ComponentInstance instance, int? readX, int? readY) =>
+        readX is null || readY is null ? SizeExtents(instance) : base.ExtentsToWrite(instance, readX, readY);
 
     // Own properties remain read-only in the designer until property editing is modelled.
     public override IReadOnlyList<InBoxMember> Members { get; } =

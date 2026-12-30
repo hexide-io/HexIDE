@@ -161,6 +161,41 @@ to.
 - **A form isn't a `Control`,** and a control isn't a `Form`.
 
 **Not measured:** a control array's element, a UserControl, an OCX control, and `As VB.TextBox`.
+An array's element is in the next section.
+
+### `Set` into an array's element of a control's or a form's type (2026-12-28, #9129, `/make`, native and p-code, SP6)
+
+**The question.** The section above has variables. Does an element of an array refuse the same objects?
+
+**The probe.** VB6 SP6 on the Win10 guest, 27 declarations, native code and p-code alike: `TextBox`, `CommandButton`, `Control`, `Form`, `Form1`, a class `C1`, `Object`, `Collection` and
+`MDIForm`, each as a variable, as an element of `Dim a(2)` and as one of `ReDim a(2)`. Each got a TextBox, a CommandButton, Form1, Form2, a `C1`, a `Collection` and Nothing, first out of an
+`As Object` variable and then out of a Variant. The element was Nothing before each.
+
+**An element takes what a variable of its type takes, and refuses everything else with 13.** It's still Nothing then. In all 27 the fixed array, the dynamic one and the variable agree.
+
+| Declared | takes, besides Nothing |
+|---|---|
+| `TextBox`, `CommandButton` | its own kind |
+| `Control` | the TextBox and the CommandButton |
+| `Form` | both forms |
+| `Form1` | Form1, and not Form2 |
+| `C1`, `Collection` | its own class |
+| `MDIForm` | none of them. Neither form is one |
+| `Object` | all of them |
+
+**Asked for `TextBox` with the same seven, and the same answers:** an array of the module, one with two dimensions, `Static a(2)`, `ReDim a(2) As TextBox` where nothing else declares it,
+`As VB.TextBox`, and in a `Type` a field `t(2) As TextBox` and one `t As TextBox`. A field `f(2) As Form` takes the two forms alone.
+
+- **An element that holds a TextBox keeps it** when a CommandButton is refused.
+- **Given to `Sub Give(x As Object)`, the element is refused in there:** `Set x = Form1.Command1` is 13, and the element is still Nothing.
+- **`For Each x In a` runs** over an array `As TextBox`, with `x` a Variant.
+
+**Copied into a Variant, the array loses that.** After `w = a`, with `a(2) As TextBox`, `Set w(1) = Command1` is taken, and `TypeName(w(1))` is `CommandButton`.
+
+**HexIDE** 0.12.0 agrees for a variable, but for `MDIForm`, and for the elements of `Control`, `C1`, `Collection` and `Object`. An element `As TextBox`, `CommandButton`, `Form` or `Form1`, and all
+three `As MDIForm`, take every object, and `For Each` over an array of the first three stops the program (#9129). A Type's fields agree.
+
+**Not measured:** a control library's type, and a UserControl's.
 
 ### Bang access on the form (#2066)
 

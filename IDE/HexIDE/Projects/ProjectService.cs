@@ -1177,6 +1177,9 @@ public partial class ProjectService : IProjectService
     private readonly Dictionary<string, string?> refusedAsReadByAddin = new();
     private readonly Dictionary<string, string> refusedDesignerModules = new();
 
+    /// <summary>Those that couldn't be written out when they had just been read, with what was thrown then: there's no other word on why (#9238).</summary>
+    private readonly Dictionary<string, string> refusedWithReason = new();
+
     /// <summary>
     /// Bank a refusal for the current save. Only ever called by an entry point that is followed by a drain
     /// — never by the write helpers themselves, or a path with no drain of its own would leave the entry
@@ -1849,7 +1852,7 @@ public partial class ProjectService : IProjectService
             case FormDefinition { CanSaveFaithfully: false } form:
                 Log.Warning("Refusing to save {Form}: {Reason}", form.Name, form.UnfaithfulSaveReason);
                 RecordRefusal(form.Name);
-                RecordIfAnAddinsRefusal(form.Name, form);
+                RecordWhy(form.Name, form);
                 return true;
             case ModuleDefinition { CanSaveFaithfully: false } module:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, module.UnfaithfulSaveReason);
@@ -1859,15 +1862,17 @@ public partial class ProjectService : IProjectService
             case ModuleDefinition module when DesignerPartOf(module) is { CanSaveFaithfully: false } designerPart:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, designerPart.UnfaithfulSaveReason);
                 RecordRefusal(module.Name);
-                RecordIfAnAddinsRefusal(module.Name, designerPart);
+                RecordWhy(module.Name, designerPart);
                 return true;
             default:
                 return false;
         }
     }
 
-    private void RecordIfAnAddinsRefusal(string name, FormDefinition designer)
+    private void RecordWhy(string name, FormDefinition designer)
     {
+        if (designer.CouldNotBeWritten is { } reason)
+            refusedWithReason[name] = reason;
         if (designer.UnfaithfulSaveCauses.HasFlag(UnfaithfulSaveCause.RefusedByFormat))
             refusedAsReadByAddin[name] = designer.UnfaithfulSaveReason;
         else if (designer.UnfaithfulSaveCauses.HasFlag(UnfaithfulSaveCause.ReadByAddin))
@@ -3987,6 +3992,8 @@ public partial class ProjectService : IProjectService
         refusedThisSave.Clear();
         var addinWords = new Dictionary<string, string?>(refusedAsReadByAddin);
         refusedAsReadByAddin.Clear();
+        var reasons = new Dictionary<string, string>(refusedWithReason);
+        refusedWithReason.Clear();
 
         var moduleWords = refusedDesignerModules.Values.ToList();
         refusedDesignerModules.Clear();
@@ -4002,7 +4009,7 @@ public partial class ProjectService : IProjectService
         if (others.Count == 0)
             return;
 
-        var names = string.Join("\n", others.Select(n => $"  • {n}"));
+        var names = string.Join("\n", others.Select(n => reasons.TryGetValue(n, out var reason) ? $"  • {n}: {reason}" : $"  • {n}"));
         var singular = others.Count == 1;
 
         // The body is a whole localized sentence rather than an English frame with a reason injected into
@@ -5128,8 +5135,10 @@ public partial class ProjectService : IProjectService
 
     private bool IsDirty(ModuleDefinition module) => !IsNeverRendered(DesignerPartOf(module)) && (WasKeptOver(module) || IsEdited(module));
 
-    // Nothing can render it, and it opens read-only, so it can't have been edited.
-    private static bool IsNeverRendered(FormDefinition? designer) => designer is { Owner.Offers.WritesForms: false };
+    // Nothing can render it, so there's nothing to compare. One that couldn't be written as it was read counts as changed once it has been
+    // changed (IsEdited can't tell then).
+    private static bool IsNeverRendered(FormDefinition? designer) =>
+        designer is { Owner.Offers.WritesForms: false } or { IsUnwritableAndUnchanged: true };
 
     // Whether a save would write something else than what the member was last read from or written as.
     private bool IsEdited(FormDefinition form)
@@ -5226,6 +5235,11 @@ public partial class ProjectService : IProjectService
                 Log.Warning("{Project}'s project file won't be written this session: {Reason}", project.Name, refusal.Reason);
                 projectFilesRefusedAtOpen.AddOrUpdate(project, refusal);
             }
+            // It counts as changed then, and a save says why it can't be written (CantTell).
+            catch (Exception failure)
+            {
+                Log.Warning(failure, "{Project}'s project file can't be rendered", project.Name);
+            }
         }
 
         foreach (var form in project.Forms)
@@ -5240,6 +5254,10 @@ public partial class ProjectService : IProjectService
     /// <see cref="ReloadFormFromDisk"/> adopts external content — without it the render baseline would
     /// still describe the pre-reload model, so an untouched form would report itself as edited.
     /// </summary>
+    /// <remarks>
+    /// Nothing that one form throws here goes further. It ended the opening of its project, and what comes last there never came: the offer
+    /// to restore unsaved work after a crash, the notes and the tabs. Every file behind it counted as unsaved, too (#9238).
+    /// </remarks>
     private void SnapshotRenderBaseline(FormDefinition form)
     {
         if (form.AbsolutePath is not { } path || !form.Owner.Offers.WritesForms)
@@ -5255,6 +5273,10 @@ public partial class ProjectService : IProjectService
         {
             RefusedAtRead(form, form, refusal);
         }
+        catch (Exception failure)
+        {
+            FailedAtRead(form, form, form.Name, failure);
+        }
     }
 
     // A format that can't render what it has just read can't save it, so the form opens read-only, as if its reader had said
@@ -5265,6 +5287,15 @@ public partial class ProjectService : IProjectService
         lastRenders.Remove(document);
         keptOver.Remove(document);
         designer.MarkUnfaithfulToSave(UnfaithfulSaveCause.RefusedByFormat, refusal.AddinWords ?? "");
+    }
+
+    // The same for a form of VB6's own format. No save could write it either, so it opens read-only, and a save of the project leaves it
+    // out and writes the others.
+    private void FailedAtRead(object document, FormDefinition designer, string name, Exception failure)
+    {
+        Log.Warning(failure, "{Document} can't be written as it was read, so it's read-only", name);
+        keptOver.Remove(document);
+        designer.MarkCouldNotBeWritten(failure.Message);
     }
 
     /// <inheritdoc cref="SnapshotRenderBaseline(FormDefinition)"/>
@@ -5281,6 +5312,15 @@ public partial class ProjectService : IProjectService
         catch (RenderRefusal refusal) when (DesignerPartOf(module) is { } designerPart)
         {
             RefusedAtRead(module, designerPart, refusal);
+            return;
+        }
+        catch (Exception failure)
+        {
+            // A module without a designer is its text, so nothing is known that throws here. It would count as changed (CantTell).
+            if (DesignerPartOf(module) is { } designer)
+                FailedAtRead(module, designer, module.Name, failure);
+            else
+                Log.Warning(failure, "{Document} can't be rendered", module.Name);
             return;
         }
         RememberCopy(module, path, rendered.Text, rendered.Companion);

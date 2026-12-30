@@ -13,6 +13,7 @@ internal static class RuntimePaint
 {
     internal static readonly EventClass PaintEvent = new("Paint");
     internal static readonly EventClass ResizeEvent = new("Resize");
+    internal const string OwnPaint = "UserControl_Paint";
 
     internal static IFormView? Form(Control control) => FormRoot.View(control)
         ?? control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault();
@@ -24,7 +25,7 @@ internal static class RuntimePaint
             return;
         if (control is VBUserControl own)
         {
-            own.ExecuteSub("UserControl_Paint");
+            own.ExecuteSub(OwnPaint);
             return;
         }
         if (FormRoot.View(control) is { } view)

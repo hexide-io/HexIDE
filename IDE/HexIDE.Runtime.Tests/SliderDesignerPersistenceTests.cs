@@ -37,16 +37,6 @@ public class SliderDesignerPersistenceTests
     }
 
     [Fact]
-    public void Missing_extents_are_not_invented_on_an_untouched_save()
-    {
-        var form = Load("Value = 6");
-        var slider = form.Components.Single(c => c.BaseClass.Name == "Slider");
-        slider.UnknownRawProperties.RemoveAll(p => p.Name.StartsWith("_Extent", StringComparison.Ordinal));
-        var written = new FormSerializer().Serialize(form, "Form1.frm").Item1;
-        written.Should().NotContain("_Extent");
-    }
-
-    [Fact]
     public void Resizing_updates_extents_and_keeps_own_lines()
     {
         var form = Load("TickStyle = 7\nValue = 99");

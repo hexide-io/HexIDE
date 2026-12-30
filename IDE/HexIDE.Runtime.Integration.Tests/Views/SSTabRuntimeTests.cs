@@ -462,11 +462,4 @@ public class SSTabRuntimeTests : WindowTestFixture
         values.Select(v => v.Value).Should().Equal(false, true);
     }
 
-    [AvaloniaFact]
-    public void MissingExtentBasisStillRefuses()
-    {
-        Action extent = () => _ = InBoxComponentClass.Implemented.Single(c => c.ControlClassName == "SSTab").DefaultExtent;
-        extent.Should().Throw<NotImplementedException>().WithMessage("SSTab extents*");
-    }
-
 }

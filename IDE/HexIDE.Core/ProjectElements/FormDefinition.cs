@@ -223,7 +223,7 @@ public partial class FormDefinition : INotifyPropertyChanged
     {
         this.components.Clear();
         this.components.AddRange(components);
-        NotifyRootPropertiesChanged();
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Name)));
         OnPropertyChanged(nameof(Components));
     }
 
@@ -238,8 +238,11 @@ public partial class FormDefinition : INotifyPropertyChanged
     /// designer open is the one that does. Renaming a form through it is otherwise invisible to the tab
     /// title and to the language layer, which is the half of hexide-io/HexIDE#273 task 2.4a deferred to 3.3.
     /// </remarks>
-    public void NotifyRootPropertiesChanged() =>
+    public void NotifyRootPropertiesChanged()
+    {
+        NoteChange();
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Name)));
+    }
 
     public string RootVBTypeName { get; private set; } = "VB.Form";
 
@@ -342,6 +345,30 @@ public partial class FormDefinition : INotifyPropertyChanged
     public bool CanSaveFaithfully => UnfaithfulSaveCauses == UnfaithfulSaveCause.None;
 
     /// <summary>
+    /// What was thrown when the form was written out right after it had been read, to know what is unedited; null for any other form.
+    /// It's read-only until it's read again (#9238).
+    /// </summary>
+    internal string? CouldNotBeWritten { get; private set; }
+
+    /// <summary>
+    /// Whether it couldn't be written as it was read, and nobody has changed it since. Read-only turns the designer's surface and the
+    /// code window off, and the Properties window still changes the form. What it holds can't be compared, so it counts as unsaved from
+    /// the first change on, and nobody closes it unasked (#9238).
+    /// </summary>
+    internal bool IsUnwritableAndUnchanged => CouldNotBeWritten is not null && !changedSinceRead;
+
+    private bool changedSinceRead;
+
+    /// <summary>Its designer half has been changed since it was read.</summary>
+    internal void NoteChange() => changedSinceRead = true;
+
+    internal void MarkCouldNotBeWritten(string reason)
+    {
+        MarkUnfaithfulToSave(UnfaithfulSaveCause.UnimplementedControlPersistence, reason);
+        CouldNotBeWritten = reason;
+    }
+
+    /// <summary>
     /// The designer root's OUTER window rectangle, when the file declared one — held as the offset in
     /// twips from its CLIENT rectangle. Null, which is the usual case, means the file declared only a
     /// client rectangle and a save must not invent an outer one.
@@ -436,6 +463,8 @@ public partial class FormDefinition : INotifyPropertyChanged
         LoadedWithErrors = fresh.LoadedWithErrors;
         UnfaithfulSaveCauses = fresh.UnfaithfulSaveCauses;
         UnfaithfulSaveReason = fresh.UnfaithfulSaveReason;
+        CouldNotBeWritten = fresh.CouldNotBeWritten;
+        changedSinceRead = false;
         MaxUnreproducibleNestingDepth = fresh.MaxUnreproducibleNestingDepth;
         HasUnmodelledBinaryProperties = fresh.HasUnmodelledBinaryProperties;
         LoadedCompanionBlobCount = fresh.LoadedCompanionBlobCount;

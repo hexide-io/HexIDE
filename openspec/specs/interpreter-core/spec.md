@@ -5274,6 +5274,8 @@ variable. Its own Width and Height SHALL be in twips whatever the form's ScaleMo
 they gave. Placed or moved, each of its edges SHALL go to a whole pixel, and given a Width or a Height alone, its size SHALL be rounded instead. A changed
 size in pixels, by `Size` or `Move` too, SHALL raise UserControl_Resize once, before the next statement, and UserControl_Paint later if the control grew
 and AutoRedraw is False. A new size of less than a pixel SHALL raise neither.
+Where UserControl_Paint reaches something HexIDE can't do yet, the handler SHALL end there and the program SHALL go on. The Immediate window SHALL say so
+once for each class of control and run (#9245). A run-time error in it SHALL be reported as in any other event.
 Its Tag SHALL be its own, first the one in its `.ctl`, and apart from the one the form gives it, which is `Extender.Tag`. `Print` SHALL print on it, behind
 `Me.` too. `UserControl.` SHALL also reach a control or a control array placed on it by its name.
 Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207, #9085).
@@ -5282,6 +5284,11 @@ Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207
 
 - **WHEN** a UserControl with a Label1 on it runs `UserControl.Label1.Caption = "a"`
 - **THEN** `Label1.Caption` reads "a"
+
+#### Scenario: A control that paints itself with an API call
+
+- **WHEN** a form shows two controls of a project's own class, whose UserControl_Paint calls a function in user32
+- **THEN** the form shows, both stay unpainted, the program goes on, and one line in the Immediate window names the class, the line and the function
 
 #### Scenario: A colour with nothing in front
 

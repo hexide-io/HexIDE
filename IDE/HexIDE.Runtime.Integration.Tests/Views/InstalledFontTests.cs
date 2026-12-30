@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -42,6 +45,37 @@ public class InstalledFontTests
         // it is installed. A form on it must still draw.
         Resolved(new VBFont("No Such Font Anywhere", 12).ToFontFamily()).Should().NotBeNullOrEmpty();
         Resolved(VBFont.Default.ToFontFamily()).Should().NotBeNullOrEmpty();
+    }
+
+    /// <summary>
+    /// Avalonia takes what's in front of a # for the place the font is in, and throws where there's no such place. That ended the program as
+    /// its form was shown (#9242).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("/x#Foo")]
+    [InlineData("./x#Foo")]
+    [InlineData("x/y#Foo")]
+    [InlineData("Tahoma/#Foo")]
+    [InlineData("Arial, /x#Foo")]
+    [InlineData("//x#Foo")]
+    [InlineData("/#")]
+    [InlineData("file:///C:/nope/x.ttf#Foo")]
+    [InlineData("C#")]
+    public void A_name_with_a_place_in_it_is_a_missing_fonts(string name)
+    {
+        VBFontExtensions.IsInstalled(name).Should().BeFalse();
+        VBFontExtensions.IsNameable(name).Should().BeFalse("a program's FontName doesn't take it either");
+        foreach (var weight in new[] { VBFont.NormalWeight, VBFont.BoldWeight })
+        {
+            var family = new VBFont(name, 12, weight: weight).ToFontFamily();
+            Resolved(family).Should().Be(Resolved(new VBFont("No Such Font Anywhere", 12, weight: weight).ToFontFamily()));
+
+            var text = new TextBlock { Text = "Hello", FontFamily = family, FontWeight = weight == VBFont.BoldWeight ? FontWeight.Bold : FontWeight.Normal };
+            text.Measure(new Size(200, 50));
+            text.Arrange(new Rect(0, 0, 200, 50));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(200, 50));
+            bitmap.Render(text);
+        }
     }
 
     // #5017 measured Microsoft Sans Serif against MS Sans Serif and records the Windows alias substitutions.

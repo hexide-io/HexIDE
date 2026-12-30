@@ -9,6 +9,21 @@ namespace HexIDE.Tests.LspClient;
 /// <summary>gopls v0.25.0 over stdio, measured for #6948 in docs/foreign-language-servers.md.</summary>
 public class GoplsWireTests
 {
+    [Theory]
+    [InlineData("""{"params":{"diagnostics":[]}}""", "version=none diagnostics=0")]
+    [InlineData("""{"params":{"version":1,"diagnostics":[{}]}}""", "version=1 diagnostics=1")]
+    public async Task TimeoutListsPublishedDiagnostics(string frame, string expected)
+    {
+        await using var capture = new ConversationLog();
+        capture.Arm("gopls", true);
+        var body = System.Text.Encoding.UTF8.GetBytes(frame);
+        capture.Record("gopls", ConversationDirection.Received, ConversationEntryKind.Notification,
+            "textDocument/publishDiagnostics", null, body.Length, body);
+        await capture.DrainAsync();
+
+        GoplsWireSession.DescribeMessages(capture).Should().Contain(expected);
+    }
+
     [ForeignServerFact("go")]
     public async Task GoplsRegistersRelativeFileWatchersAndReceivesAReply()
     {
@@ -229,9 +244,23 @@ internal sealed class GoplsWireSession : IAsyncDisposable
             await Task.Delay(25, Token);
         } while (DateTime.UtcNow < deadline);
 
-        throw new TimeoutException($"No {direction} {method} in the gopls conversation: "
-            + string.Join(" | ", _capture.Snapshot("gopls").Select(e => $"{e.Direction} {e.Method} {e.Outcome} {e.Detail}")));
+        throw new TimeoutException($"No {direction} {method} in the gopls conversation: " + DescribeMessages(_capture));
     }
+
+    internal static string DescribeMessages(ConversationLog capture) =>
+        string.Join(" | ", capture.Snapshot("gopls").Select(e =>
+        {
+            var detail = e.Detail;
+            if (e.Method == "textDocument/publishDiagnostics"
+                && capture.Body(e.ConnectionId, e.Sequence) is { IsTruncated: false } body)
+            {
+                using var frame = JsonDocument.Parse(body.Head);
+                var parameters = frame.RootElement.GetProperty("params");
+                var version = parameters.TryGetProperty("version", out var value) ? value.GetRawText() : "none";
+                detail = $"version={version} diagnostics={parameters.GetProperty("diagnostics").GetArrayLength()} {detail}";
+            }
+            return $"{e.Direction} {e.Method} {e.Outcome} {detail}";
+        }));
 
     public JsonElement Frame(ConversationEnvelope message) => Frame(message.Sequence);
 

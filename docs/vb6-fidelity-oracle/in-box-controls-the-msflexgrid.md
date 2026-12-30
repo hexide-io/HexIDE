@@ -97,7 +97,7 @@ cell never given one,** not the grid's BackColor.
 |---|---|
 | `Rows = 0` | **taken.** FixedRows becomes 0, and Row and RowSel -1 |
 | `Rows = -1` | **30009** |
-| `Rows = 100000` | taken |
+| `Rows = 100000` | taken, with 2 columns. **A grid takes 350,000 cells:** 175,000 rows of 2, 87,500 of 4, 50,000 of 7, and 5 rows of 70,000 columns. One row or column more is **30006**, "Unable to Allocate Memory For FlexGrid", and the number stays as it was (2026-12-26, hexide-docs) |
 | `Cols = 0` | **taken.** FixedCols becomes 0, and Col and ColSel -1 |
 | `Cols = -1` | **30010** |
 | `FixedRows = Rows`, `FixedCols = Cols` | **30016**, **30017** |
@@ -142,9 +142,10 @@ cell never given one,** not the grid's BackColor.
 | `CellAlignment = 10` | 30005 |
 | `GridLineWidth = 1, 10, 11` | taken. **0 and -1 are 380** |
 
-**The enumerated properties ignore a value out of range, raising nothing:**
+**The enumerated properties keep their value when they're given one out of range, and raise 380** (asked again on 2026-12-26, hexide-docs: this said they raise nothing. All of them and GridLinesFixed, -1 and 5,
+as a literal, a Long, an Integer and a Variant, early and late bound and through CallByName, native code and p-code: 380 in every one of 208 rows):
 - FillStyle, SelectionMode, MergeCells, HighLight, FocusRect, GridLines, TextStyle, AllowUserResizing, ScrollBars,
-  BorderStyle, Appearance and PictureType were each set to -1 and 5. Each kept its value, with no error.
+  BorderStyle, Appearance and PictureType were each set to -1 and 5. Each kept its value.
 - 2 was taken by those whose range reaches it, and ignored by FillStyle, BorderStyle, Appearance and PictureType.
 
 ### Text
@@ -815,7 +816,6 @@ pressed after each of 22 statements and mouse moves, and only the click made the
 ### In HexIDE
 
 The program's side is modelled, and `docs/MISSING_LANGUAGE.md` lists what isn't yet (#1099). The designer draws the grid as an empty box (#157).
-HexIDE doesn't model the MSFlexGrid (#1099). The designer draws it as an empty box (#157), and running a form that holds one is refused, as for any control HexIDE can't create (#857).
 
 ### `KeyPress` for letters outside plain English (2026-12-25, #7866, #8074, `/make`, native and p-code, SP6)
 
@@ -837,3 +837,8 @@ HexIDE doesn't model the MSFlexGrid (#1099). The designer draws it as an empty b
 - **The TextBox then shows `à` and `æ` for the Russian letters,** and the RichTextBox `?`.
 
 **Not measured:** what an editing program writes into the cell, since the grid shows no text of its own accord.
+
+### A grid of one column with many rows, in a form file (2026-12-26, #8913, `/make`, native, SP6)
+
+A form with `Rows = 200000` and `Cols = 1` loads, and the grid has both. So the 350,000 cells are counted for the two together, not for the rows beside the two columns a new grid has. The program ended at the next form, which had
+`Rows = 200000` and `Cols = 2`. VB6 itself ended making the p-code program, so that isn't measured.

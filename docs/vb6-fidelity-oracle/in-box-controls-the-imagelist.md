@@ -482,3 +482,53 @@ no size, with one of the two, and with both. Each image of an icon has its own c
 - **Which image of an icon is taken doesn't depend on the list's size** (discriminating: with both at 16 it's still the 32 by 32 one of three; rules out the nearest size). It's the first 32 by 32, or else the first.
 - **`ListImages(1).Picture` keeps its own size,** 32 x 32 in a list of 16 x 16. `Draw`, a ListView's `Icons` and `SmallIcons` and a Toolbar all draw it stretched to the list's size.
 - **A Toolbar's button** is 7 pixels wider and 6 higher than the list's size.
+
+### Which pictures an ImageList takes in code, and where they can go (2026-12-26, #8962, `/make`, native and p-code, SP6)
+
+**The question.** `ListImages.Add , , LoadPicture("open.bmp")` is how a program fills an ImageList in code. Which kinds of picture does it take, what does it make of them, and
+what can be done with an entry's `Picture`?
+
+**The probe.** sitting 25, VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on the Win10 guest's console at 96 dpi on 2026-12-26 (hexide-docs).
+Each picture went into an empty list, then a 24 by 24 bitmap behind it. The bitmaps, the GIF and the JPEG are red on the left and blue on the right, with a 2 by 2 corner of
+`&HC0C0C0`, the list's `MaskColor`. Both builds logged the same 161 lines.
+
+| Given | `Add` | The list's size | The entry's `Picture` |
+|---|---|---|---|
+| a `.bmp` of 16 by 12; of 24 by 24 | taken | 16 by 12; 24 by 24 | Type 1, 423 by 318; 635 by 635 |
+| a `.gif`, a `.jpg`, 20 by 10 | taken | 20 by 10 | **Type 1, a bitmap,** 529 by 265 |
+| an `.ico` of 16 by 16; of 48 by 48 | taken | 16 by 16; **48 by 48** | Type 3 |
+| an `.ico` with 32 by 32 and 16 by 16 | taken | 32 by 32 | Type 3, 847 by 847 |
+| a `.cur` of 32 by 32 | taken | 32 by 32 | Type 3 |
+| **a `.wmf`** | **481,** "Invalid picture" | 0 by 0 | |
+| `Image1.Picture`, `Picture1.Picture` | taken | the bitmap's | Type 1 |
+| `Picture1.Image`, a box of 100 by 100 pixels | taken | 100 by 100 | Type 1 |
+| `Form1.Icon` | taken | the icon's | Type 3 |
+| an entry's `Picture` | taken | | the same size again |
+| `Nothing`, `LoadPicture()`, `New StdPicture`, a form, the list itself, **one of its entries** | 481 | | |
+| 5, `"x"`, `Null`, `Empty` | 13 | | |
+
+- **The size comes from the first picture, and a later one doesn't change it.** A program's own size stays: with 16 by 16 set first, the 24 by 24 bitmap is drawn at 16 by 16 and its
+  `Picture` still reads 635 by 635. **With only `ImageWidth = 16` set, the list becomes 16 by 24.** (discriminating: 16 by 24; rules out one size for both)
+- **`Draw` with Style 0 fills the corner in `MaskColor` with the list's `BackColor`, white here. Style 1 leaves what's behind it, and `UseMaskColor = False` draws it as it is.** A GIF's
+  and a JPEG's corner stayed in both, as neither kept the exact colour here: `&HCCAACC` and `&HA2C9C1`.
+- **An entry's `Picture` goes to an `Image` and to `PaintPicture`,** at its own size. **`Set Form1.Icon` takes an icon's, and 380 for a bitmap's.**
+- **`ExtractIcon` makes an icon of any entry,** Type 3 and square: 16 by 12 gives 423 by 423 and 20 by 10 gives 529 by 529. A form's `Icon` and an `Image` take it.
+- **`Picture` is the same object each time:** `ListImages(1).Picture Is ListImages(1).Picture` is True. `Set ListImages(1).Picture` is 383.
+- `SavePicture` of an entry wrote 446 bytes for the bitmap of 16 by 12, whose file had 630, so it isn't the file again. What the bytes are wasn't looked at.
+
+**Not measured:** an `.emf`; a transparent GIF; a picture given in the Properties window.
+
+### A cursor that inverts, in an ImageList (2026-12-26, #8962, `/make`, native and p-code, SP6)
+
+A cursor of one bit whose pixels are black, white, clear and inverting, on a green PictureBox (`&HFF00`), with the list's `BackColor` as it comes (`&HF0F0F0`):
+
+| Drawn by | black | white | clear | inverting |
+|---|---|---|---|---|
+| `PaintPicture` of the cursor itself | 0 | FFFFFF | FF00 | FF00FF |
+| `ListImages(1).Draw`, Style 0 | 0 | FFFFFF | F0F0F0 | F0F0F |
+| Style 1 | 0 | FFFFFF | FF00 | FF00 |
+| Styles 2 and 3 | 0 | FFFFFF | F0F0F0 | F0F0F0 |
+| `PaintPicture` of the entry's `Picture` | 0 | FFFFFF | FF00 | FF00FF |
+| `PaintPicture` of its `ExtractIcon` | 0 | FFFFFF | FF00 | FF00 |
+
+**An entry keeps the picture it was given.** `ListImages.Add , , Picture1.Image` while Picture1 was red still draws red after Picture1 was painted blue.

@@ -65,7 +65,8 @@ window = host.ToolWindows.Register("designer", new AddinTitle("Form Designer"), 
 
 - **Registering puts its tab behind the one in front,** so it covers nobody's code when HexIDE starts. Call `window.Show()` when there's something to
   see. That brings it to the front, as opening a code window does, and gives it the keyboard: your content gets it if it's `Focusable`.
-- **For several files at once,** register a window for each, with an id of its own, and `Dispose` its handle when the file is closed.
+- **For several files at once,** register a window for each, with an id of its own, and `Dispose` its handle when the file is closed. Register it again
+  when the file is opened: it's back where it was.
 - **Whoever docks it elsewhere finds it there** at the next start, and Reset Window Layout puts it among the documents again. A window that floats is
   back where it was docked before ([#9216](https://github.com/hexide-io/HexIDE/issues/9216)). If people had the window at the right before your
   add-in asked, HexIDE moves it once.

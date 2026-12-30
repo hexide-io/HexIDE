@@ -1533,7 +1533,7 @@ most do with `BackColor` or `Refresh`, is the project's. Measured: [the members 
 | `Width`, `Height`, `Size` | In twips on any form, and whole pixels: they can part from the form's own `Width` by up to a pixel. A new size in pixels raises Resize once, inside the statement. |
 | `Font`, `FontName`, `FontSize`, `FontBold`, `FontItalic`, `FontUnderline`, `FontStrikethru` | Read and set. `Set Font` shares the font. |
 | `Line`, `Circle`, `PSet`, `Point`, `Cls`, `CurrentX`, `CurrentY`, `AutoRedraw`, `DrawWidth`, `FillStyle`, `FillColor`, `hDC` | As on a PictureBox (#988). |
-| `Refresh`, and UserControl_Paint | Paint runs when the control is shown, grows, or changes its border, and inside `Refresh`. Not with AutoRedraw True. |
+| `Refresh`, and UserControl_Paint | Paint runs when the control is shown, grows, or changes its border, and inside `Refresh`. Not with AutoRedraw True. Where the handler reaches something HexIDE can't do yet, such as an API call, it stops there and the program goes on. The Immediate window says so once for each class of control (#9245). |
 | The scale members, `AccessKeys`, `Ambient`, `Extender`, `Parent`, `Controls`, `Count`, `Name`, `HasDC`, `SetFocus`, `PropertyChanged` | Read, set or called where VB6 has it so. `Parent` in Initialize is error 398. |
 | `Tag` | Its own, from the `.ctl`. The one the form gives it is another, which `Extender.Tag` and `u1.Tag` are (#9085). |
 | `Print` | On the control, with `UserControl.` or `Me.` in front or nothing. `u1.Print` from the form is error 438, as in VB6 (#9085). |

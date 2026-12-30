@@ -26,8 +26,7 @@ public sealed class RichTextBoxComponentClass : InBoxComponentClass, IDesignerDr
     public override string ControlClassName => "RichTextBox";
     public override RuntimeLibrary Library => ControlLibraries.RichTextLib;
     public override IReadOnlyList<InBoxMember> Members => [];
-    public override (int X, int Y) DefaultExtent =>
-        throw new NotImplementedException("RichTextBox unsized default extents are not measured (#1100)");
+    public override (int X, int Y) DefaultExtent => (2646, 1323);
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {

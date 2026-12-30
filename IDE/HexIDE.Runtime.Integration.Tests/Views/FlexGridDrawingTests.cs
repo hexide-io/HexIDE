@@ -53,6 +53,26 @@ public class FlexGridDrawingTests
         asked.Should().BeLessThanOrEqualTo(most);
     }
 
+    /// <summary>A cell's font may be called anything, and one that names a place threw as it was drawn (#9242).</summary>
+    [AvaloniaTheory]
+    [InlineData("file:///C:/nope/x.ttf#Foo")]
+    [InlineData("fonts:Nope#Foo")]
+    [InlineData("/x#Foo")]
+    [InlineData("./x#Foo")]
+    [InlineData("Tahoma/#Foo")]
+    public void A_cells_font_name_with_a_place_in_it_is_drawn_as_a_missing_font_is(string name)
+    {
+        Draw(Showing(name)).Should().BeEquivalentTo(Draw(Showing("$Default")));
+
+        static VBMSFlexGrid Showing(string font)
+        {
+            var grid = Grid();
+            grid.Model.Text = "Text";
+            FlexGridMembers.Write(grid, "CellFontName", [], new Vb6Value(font));
+            return grid;
+        }
+    }
+
     private static int[,] Draw(VBMSFlexGrid grid)
     {
         grid.Measure(new Size(grid.Width, grid.Height));

@@ -95,6 +95,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Vb6Types.cs` | split |
 | `Views/ActiveFormSaveTests.cs` | split |
 | `Views/AddInsMenuTests.cs` | split |
+| `Views/AddinWindowRegisteredAgainTests.cs` | split |
 | `Views/AddWatchDialogTests.cs` | split |
 | `Views/AddedPlacementTests.cs` | split |
 | `Views/AddinDocumentWindowTests.cs` | split |
@@ -195,6 +196,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ObjectBrowserReloadTests.cs` | split |
 | `Views/ObjectBrowserViewIntegrationTests.cs` | split |
 | `Views/OnTypeFormattingTests.cs` | split |
+| `Views/OpenedToolRoomTests.cs` | split |
 | `Views/OpeningCaretTests.cs` | split |
 | `Views/OutlineViewTests.cs` | split |
 | `Views/PasteNameTests.cs` | split |

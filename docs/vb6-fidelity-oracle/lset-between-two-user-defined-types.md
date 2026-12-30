@@ -117,6 +117,30 @@ Each error lands on the `LSet` line itself. Fixed-length Strings and fixed array
 - **VB6 itself refuses the cases with pointers.** So HexIDE can give such UDTs a byte layout by these rules, with no case where copying would mean faking a pointer. A UDT with a pointer gets VB6's error, raised when the statement runs, rather than a wrong copy.
 - **A Boolean that isn't 0 or -1 needs keeping,** or `CInt` and `= True` come out wrong after a copy.
 
+### A String * n behind a Byte (2026-12-30, #9275)
+
+**The question.** "Each field is aligned to its own size" holds for numbers. Where does a `String * n` start, whose characters have two bytes each?
+
+**The probe.** 48 rows, native and p-code alike: ten Types with a `String * n` in them, copied with `LSet` into arrays of 5, 8 and 16 Bytes that held `FF`, and filled from arrays that held 1, 2, 3 and so on. Two Types against each other. And `LenB` of each.
+
+| Type | Values | Its bytes | `LenB` |
+|---|---|---|---|
+| Byte, `String * 1` | 1, "A" | `01 41 00` | 3 |
+| **Byte, `String * 2`** | 1, "AB" | `01 41 00 42 00` | 5 |
+| Byte, `String * 2`, Integer | 1, "AB", `&H3456` | `01 41 00 42 00 00 56 34` | 8 |
+| Byte, `String * 1`, Byte | 1, "A", 2 | `01 41 00 02` | 4 |
+| `String * 1`, Byte, Integer | "A", 1, `&H3456` | `41 00 01 00 56 34` | 6 |
+| Byte, Byte, `String * 2` | 1, 2, "AB" | `01 02 41 00 42 00` | 6 |
+| Byte, `String * 2`, `String * 1` | 1, "AB", "C" | `01 41 00 42 00 43 00` | 7 |
+| Byte, `String * 1`, Long | 1, "A", `&H12345678` | `01 41 00 00 78 56 34 12` | 8 |
+| Byte, (Byte, `String * 1`) | 1, (2, "A") | `01 02 41 00` | 4 |
+| Byte, `s(1) As String * 1` | 1, "A", "B" | `01 41 00 42 00` | 5 |
+
+- **A `String * n` starts wherever the field before it ends,** also in an array and in a nested Type. It counts as 1 for the Type's alignment, so a Type of Bytes and such Strings isn't rounded up. (discriminating: Byte, `String * 2` is 5 bytes; rules out a start at 2, which gives 6)
+- **A number behind it goes to its own multiple as always.** The byte that's left free is copied and is `00`.
+- The other way round, bytes 1 to 5 into Byte, `String * 2` give 1, `ChrW(&H302)` and `ChrW(&H504)`.
+- What the shorter side doesn't have stays as it was: `01 41 00 FF FF`.
+
 ### `LSet` within one Type that holds an object, and a control as the target (2026-12-25, #8404, `/make`, native and p-code, SP6)
 
 **The question.** `LSet` between two different Types doesn't compile when one holds a String, a Variant or an object. What about two variables of the same Type? And may a control stand where the target goes? PR #8419 raised both.

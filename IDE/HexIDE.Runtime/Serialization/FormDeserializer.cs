@@ -1341,8 +1341,8 @@ public class FormDeserializer
             {
                 instance.SetProperty(TabStripPersistence.SavedProperty, serializedComponent);
                 if (!TabStripPersistence.CanWrite(serializedComponent)
-                    || serializedComponent.Properties.GetValueOrDefault("_ExtentX") is not int
-                    || serializedComponent.Properties.GetValueOrDefault("_ExtentY") is not int)
+                    || serializedComponent.Properties.GetValueOrDefault("_ExtentX") is not (int or null)
+                    || serializedComponent.Properties.GetValueOrDefault("_ExtentY") is not (int or null))
                     form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnimplementedControlPersistence,
                         "TabStrip persistence is not implemented (#1089).");
             }

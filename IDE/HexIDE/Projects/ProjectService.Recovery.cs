@@ -265,13 +265,13 @@ public partial class ProjectService
             var rendered = render(path);
             return FileHasher.Hash(rendered.Text) + FileHasher.Hash(rendered.Companion ?? []);
         }
-        catch (RenderRefusal)
+        catch (Exception)
         {
             return null;
         }
     }
 
-    // An add-in's format that can't render the document can't say it matches, so the copy is offered.
+    // A document that can't be rendered can't be said to match, so the copy is offered.
     private static bool RendersAs(Func<RenderedFile> render, UnsavedFile content)
     {
         try
@@ -280,7 +280,7 @@ public partial class ProjectService
             return string.Equals(rendered.Text, content.Text, StringComparison.Ordinal)
                 && rendered.Companion.AsSpan().SequenceEqual(content.Companion.AsSpan());
         }
-        catch (RenderRefusal)
+        catch (Exception)
         {
             return false;
         }

@@ -805,13 +805,14 @@ public class FormSerializer
         var readX = Carried("_ExtentX");
         var readY = Carried("_ExtentY");
         // Slider's own properties remain view-only. Preserve even file-only values that the runtime clamps or
-        // ignores; missing extents likewise stay missing until a measured resize supplies new ones (#1091).
+        // ignores (#1091). Extents that the file didn't have, or not both, are written from the size (#9238).
         if (inBox is SliderComponentClass)
         {
             var basis = instance.GetPropertyOrDefault(InBoxComponentClass.ExtentBasisProperty);
             var unchangedSize = basis is not null
                 && basis.Width == instance.GetPropertyOrDefault(VBProperties.WidthProperty)
-                && basis.Height == instance.GetPropertyOrDefault(VBProperties.HeightProperty);
+                && basis.Height == instance.GetPropertyOrDefault(VBProperties.HeightProperty)
+                && ValueOf(readX) is not null && ValueOf(readY) is not null;
             if (!unchangedSize)
             {
                 var resized = inBox.ExtentsToWrite(instance, ValueOf(readX), ValueOf(readY));

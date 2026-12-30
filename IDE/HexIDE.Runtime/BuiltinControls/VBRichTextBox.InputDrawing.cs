@@ -123,7 +123,7 @@ public sealed partial class VBRichTextBox
             if (format.StrikeThrough) decorations.AddRange(TextDecorations.Strikethrough);
             var color = format.Color;
             TextRunProperties Properties(bool selected) => new GenericTextRunProperties(
-                new Typeface(string.IsNullOrWhiteSpace(format.FontName) ? FontFamily.Default : new FontFamily(format.FontName), format.Italic ? FontStyle.Italic : FontStyle.Normal,
+                new Typeface(VBFontExtensions.Named(format.FontName), format.Italic ? FontStyle.Italic : FontStyle.Normal,
                     format.Bold ? FontWeight.Bold : FontWeight.Normal),
                 Math.Max(format.PointSize, 0.5) * 96 / 72, decorations,
                 !IsEffectivelyEnabled ? VBColor.FromSystemColor(VbSystemColor.Graytext).ToBrush()

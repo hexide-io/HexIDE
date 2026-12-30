@@ -317,6 +317,44 @@
   `&H80000012`. It does so each time, though the control had that Appearance already.
 - **What was drawn with AutoRedraw True stays** through a new Width, ForeColor, BorderStyle or Enabled. A new BackColor and Cls take it away.
 
+### Which lines have it painted again (2026-12-30, #9267)
+
+**The question.** A UserControl whose `UserControl_Paint` says `AutoRedraw = False` painted without end in HexIDE. Which lines ask VB6 for another Paint, from inside the handler and from outside?
+
+**The probe.** A UserControl on a shown form, with a counter in its Paint. Inside: the line stands in the handler, `Refresh` starts it, and the count is read right after `Refresh`, after one `DoEvents`, and 2
+seconds later. The handler stops itself at 2000. Outside: another procedure runs the line. Native and p-code gave the same counts.
+
+| In the handler | Paints: after `Refresh`, after one `DoEvents`, 2 seconds later |
+|---|---|
+| nothing | 1, 1, 1 |
+| `AutoRedraw = False`, off already; `AutoRedraw = True: AutoRedraw = False` | 1, 1, 1 |
+| `BorderStyle =` the value it has, `BackColor =` the same or another, `ForeColor =` the same or another, `BackStyle = 1`, `Enabled =` the same or another, `Width = Width`, `Cls`, `ScaleMode = 3` or `1`, `MousePointer = 11`, `Font.Size =` the same or another, `DrawWidth` | 1, 1, 1 |
+| `BorderStyle = 1`, where it was 0; `Width` from 1800 to 2400 and back | 1, 2, 2 |
+| `Appearance = 0` or `1`, the value it has or the other; `BorderStyle` to and fro | 1, 2001, 2001 |
+| `AutoRedraw = True: Line (0, 0)-(500, 500): AutoRedraw = False`; `Set Picture = LoadPicture("")` | 31, 2001, 2001 |
+
+- **VB6 paints without end too,** with the last two rows. One `DoEvents` doesn't come back for as long as that goes on: 3.0 seconds with a handler that stops by the clock, and about 4,000 to 16,000 Paints. A Timer of 50 ms ticked once in that time.
+- **The last row paints at once,** inside the handler: 31 times before `Refresh` came back. Nothing here explains the 31.
+
+`AutoRedraw = False` from outside, each on a control of its own. On is `AutoRedraw = True`, off is `AutoRedraw = False`, and what stands before the arrow ran earlier, with events in between:
+
+| Lines | Paints right after them, and later |
+|---|---|
+| off, where it's off already; on → off; on, off | 0, 0 |
+| on → `Line`, off | 1, 1 |
+| on, `Line` → off | 0, 0 |
+| on, `Line`, off → on, off | 0, 0 |
+| on, `Line`, off → on, `Line`, off | 1, 1 |
+| on → `Cls`, off; the same with `Line` and `Cls`, `BackColor =`, `Print`, `PSet`, `PaintPicture`, a `Line` outside the control, `Line` and a new `Width` | 1, 1 |
+| on → reading `Point`, `Image` or `TextWidth`, off | 1, 1 |
+| on → reading `hDC`, or `CurrentX = 100`, off | 0, 0 |
+| off → `Line`, on, off; off → `Line`; on → `Line` | 0, 0 |
+| `Appearance = 1` that it has, or `= 0` | 0, 1 |
+
+**So turning AutoRedraw off paints only where something was drawn since it went on, and hasn't been shown yet.** Once events have run, there's nothing left to paint. It's at once then, inside the statement.
+
+**In HexIDE** that Paint comes with the next events, and there's none after reading `Point`, `Image` or `TextWidth`.
+
 ### Drawing, beside a PictureBox (#5515)
 
 **The fourth probe.** The same eleven statements on a UserControl, through its own bare methods, and on a borderless PictureBox of the same 2400 by 1800 twips, with AutoRedraw True, 27 times

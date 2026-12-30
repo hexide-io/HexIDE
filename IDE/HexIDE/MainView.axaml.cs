@@ -86,6 +86,7 @@ public partial class MainView : UserControl
             {
                 _focusOwner.KeyboardFocusRequested -= FocusDockable;
                 _focusOwner.RunFocusReturning -= ReturnFocusWhenActive;
+                _focusOwner.AddinWindowMoving -= KeepFocusThroughLayout;
                 _focusOwner.PauseFocusRequested -= FocusPausedIde;
                 _focusOwner.DesignersSuspending -= FocusBeforeDesignerSuspension;
             }
@@ -94,6 +95,7 @@ public partial class MainView : UserControl
             {
                 _focusOwner.KeyboardFocusRequested += FocusDockable;
                 _focusOwner.RunFocusReturning += ReturnFocusWhenActive;
+                _focusOwner.AddinWindowMoving += KeepFocusThroughLayout;
                 _focusOwner.PauseFocusRequested += FocusPausedIde;
                 _focusOwner.DesignersSuspending += FocusBeforeDesignerSuspension;
             }
@@ -197,9 +199,11 @@ public partial class MainView : UserControl
     // front (measured, #8308).
     private void RememberWhoHasTheKeyboard(object? sender, FocusChangedEventArgs e)
     {
-        var pane = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<UserControl>().FirstOrDefault(c => c.DataContext is IDockable);
-        if (pane is not null) _keyboardTool = pane.DataContext is ImmediateToolViewModel or ProjectToolViewModel ? (Tool)pane.DataContext : null;
+        if (PaneOf(e.Source) is { } pane) _keyboardTool = pane is ImmediateToolViewModel or ProjectToolViewModel ? (Tool)pane : null;
     }
+
+    private static IDockable? PaneOf(object? control) =>
+        (control as Visual)?.GetSelfAndVisualAncestors().OfType<UserControl>().Select(c => c.DataContext).OfType<IDockable>().FirstOrDefault();
 
     private void FocusBeforeDesignerSuspension()
     {
@@ -271,15 +275,32 @@ public partial class MainView : UserControl
         }
     }
 
+    /// <summary>
+    /// Before the panes may be laid out again without anybody asking (#9235): the one with the keyboard gets it back if it's lost, or the tab in front if
+    /// that pane is the one that goes. A pane that's just about to get the keyboard still gets it.
+    /// </summary>
+    private void KeepFocusThroughLayout()
+    {
+        if (_pendingFocus is not null || TopLevel.GetTopLevel(this) is not Window window) return;
+        if (!window.IsActive) ReturnFocusWhenActive();
+        else if (PaneOf(window.FocusManager?.GetFocusedElement()) is { } pane)
+            ReturnFocusTo(() => _focusOwner?.IsInLayout(pane) == true ? pane : _focusOwner?.FrontTab);
+    }
+
     private void ReturnFocus(object? sender, EventArgs e)
     {
         if (sender is Window window) window.Activated -= ReturnFocus;
+        ReturnFocusTo(() => _keyboardTool is { } tool && _focusOwner?.IsInLayout(tool) == true ? tool : _focusOwner?.FrontTab);
+    }
+
+    private void ReturnFocusTo(Func<IDockable?> pane)
+    {
         var request = ++_focusRequest;
         // Dock settles which tab is in front once the designers are back, so it's asked after that.
         Dispatcher.UIThread.Post(() =>
         {
             if (request != _focusRequest) return;
-            _pendingFocus = _keyboardTool is { } tool && _focusOwner?.IsToolInLayout(tool) == true ? tool : _focusOwner?.FrontTab;
+            _pendingFocus = pane();
             _pendingOnlyIfLost = true;
             TryFocusDockable();
         }, DispatcherPriority.Background);
@@ -314,8 +335,9 @@ public partial class MainView : UserControl
             window.Activated += FocusOnceAnswered;
             return;
         }
+        // Dock takes the view of a pane that has gone out a little later, and it has the keyboard until then.
         if (_pendingOnlyIfLost && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
-            && !ReferenceEquals(focused, this))
+            && !ReferenceEquals(focused, this) && !(PaneOf(focused) is { } pane && _focusOwner?.IsInLayout(pane) == false))
         {
             // The request outlives a menu, which gives the focus back when it closes, to nothing if there was nothing, and
             // another window: what's reported here can be the button of an error box that opened as the run ended.

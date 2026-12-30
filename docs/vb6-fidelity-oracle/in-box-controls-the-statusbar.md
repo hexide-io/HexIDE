@@ -449,18 +449,18 @@ Nothing is added or removed on an error.
 | `Empty`, `True` | **380**; keeps 1440 |
 | `0.2`, `0.28` (under half a HIMETRIC) | 380 |
 | `0.3` | no error, 0.5669292 (1 HIMETRIC) |
-| `36`, `108`, `180`, `252` (63.5, 190.5, 317.5 and 444.5 HIMETRIC) | no error: 35.71654, 107.7165, 179.7165 and 251.7166, so **63, 190, 317 and 444: a tie rounds down** |
+| `36`, `108`, `180`, `252` (63.5, 190.5, 317.5 and 444.5 HIMETRIC) | no error: 35.71654, 107.7165, 179.7165 and 251.7166, so **63, 190, 317 and 444: a tie rounds down**. Not every one: 324 is 572. [The rule](which-values-the-common-controls-take.md#how-a-length-in-twips-is-rounded-2026-12-26-8913-make-native-and-p-code-sp6) |
 | `35.5`, `2000.5` | no error: 35.71654, 2000.693 |
 | `10000`, `100000`, `120000`, `150000`, `180000`, `200000` | no error: 10000.06, 100000.1, 120000.2, 149999.8, 180000 and 200000.1 |
 | `245745` (16383 px) | no error, 245745.1 |
 | `245760` (16384 px), `250000`, `300000`, `327675`, `400000`, `491490`, `491505`, `491520`, `1E+6`, `1E+7` | **380**; keeps 1440 |
 | `1E+39` | **6**: the Single overflows |
 
-**Above 1E+7 twips, no rule fits:**
+**Above 1E+7 twips, no rule fitted.** [It was found on 2026-12-26](which-values-the-common-controls-take.md#how-a-length-in-twips-is-rounded-2026-12-26-8913-make-native-and-p-code-sp6), and gives all of these:
 - accepted: `2E+7`, `5E+7`, `7E+7`, `9E+7`, `1E+8` and `1.5E+8`;
 - 380: `1.1E+8`, `1.3E+8`, `1.8E+8`, `2E+8`, `4E+8` to `9E+8`, `1E+9` to `2E+9`, and `1E+30`.
 
-**The first refusal is at 16384 pixels:** 245745 twips (16383 px at 96 DPI) is taken and 245760 (16384 px) is 380, and so is every value measured from there to `1E+7`. **Above that, what resisted explanation:** the accepted and refused values alternate. A guess that the length's HIMETRIC times 96 is computed in 32 bits and wraps, with only a positive pixel count of 16384 or more refused, fits 15 of the 20 values from `2E+7` to `2E+9` (computed, not measured), and would accept `2E+8`, `4E+8`, `6E+8`, `8E+8` and `2E+9`, which are 380. No rule is recorded.
+**The first refusal is at 16384 pixels:** 245745 twips (16383 px at 96 DPI) is taken and 245760 (16384 px) is 380, and so is every value measured from there to `1E+7`. **Above that, what resisted explanation:** the accepted and refused values alternate. A guess that the length's HIMETRIC times 96 is computed in 32 bits and wraps, with only a positive pixel count of 16384 or more refused, fits 15 of the 20 values from `2E+7` to `2E+9` (computed, not measured), and would accept `2E+8`, `4E+8`, `6E+8`, `8E+8` and `2E+9`, which are 380. The guess was right but for its upper end: from 2^28 HIMETRIC on, everything is refused.
 
 ### In HexIDE (#4882)
 

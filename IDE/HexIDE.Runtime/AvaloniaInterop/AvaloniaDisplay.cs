@@ -9,20 +9,20 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.AvaloniaInterop;
 
 /// <summary>
-/// The <c>Screen</c> object's host on the desktop (#2431): the primary screen of the top level the program's windows belong to,
+/// The <c>Screen</c> object's host on the desktop (#2431): the primary screen among those the program's windows can be on,
 /// in device-independent pixels, and the font families GDI lists on Windows or Avalonia lists elsewhere.
 /// </summary>
-public sealed partial class AvaloniaDisplay(Func<TopLevel?> topLevel) : IVbDisplay
+public sealed partial class AvaloniaDisplay(Func<Screens?> screens) : IVbDisplay
 {
     private IReadOnlyList<string>? fonts;
 
     // Every face GDI has, with each charset it's listed with, read once for FontName, which takes any of them (#6968).
     private static readonly Lazy<Dictionary<string, (string Name, List<int> Charsets)>> WindowsFaces = new(EnumerateWindowsCharsets);
 
-    public Avalonia.Size Size => PrimarySize(topLevel())
+    public Avalonia.Size Size => PrimarySize(screens())
         ?? throw new NotImplementedException("There is no screen for the Screen object to describe (#2431)");
 
-    internal static Avalonia.Size? PrimarySize(TopLevel? topLevel) => topLevel?.Screens?.Primary is { } primary
+    internal static Avalonia.Size? PrimarySize(Screens? screens) => screens?.Primary is { } primary
         ? primary.Bounds.Size.ToSize(primary.Scaling) : null;
 
     public IReadOnlyList<string> Fonts => fonts ??= OperatingSystem.IsWindows()

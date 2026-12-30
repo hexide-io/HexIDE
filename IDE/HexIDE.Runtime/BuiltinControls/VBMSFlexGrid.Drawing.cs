@@ -321,7 +321,7 @@ public sealed partial class VBMSFlexGrid
         bool Look(string member, bool ofGrid) => Model.CellFormat(row, col, member) as bool? ?? ofGrid;
         var underlined = Look("cellfontunderline", Model.Font.Underline);
         var struck = Look("cellfontstrikethrough", Model.Font.Strikethrough);
-        var typeface = new Typeface(Model.CellFormat(row, col, "cellfontname") is string name ? new FontFamily(name) : Model.Font.ToFontFamily(),
+        var typeface = new Typeface(Model.CellFormat(row, col, "cellfontname") is string name ? VBFontExtensions.Named(name) : Model.Font.ToFontFamily(),
             Look("cellfontitalic", Model.Font.Italic) ? FontStyle.Italic : FontStyle.Normal,
             Look("cellfontbold", Model.Font.Bold) ? FontWeight.Bold : FontWeight.Normal);
         var formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface,

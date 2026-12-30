@@ -65,6 +65,9 @@ first_start() { # <what> <command>...
     elif ! grep -q '/libharfbuzz\.so' <<< "$libraries"; then
         echo "UNPROVEN: $what started, but the system's HarfBuzz was never loaded, so there was nothing to get mixed up with"
         unproven=1
+    elif [ -z "$copies" ]; then
+        echo "UNPROVEN: $what started, but its own HarfBuzz wasn't loaded within $seconds s, so no text was drawn yet. Try a longer FIRST_START_SECONDS"
+        unproven=1
     else
         echo "ok: $what started as the first program after a font was added"
     fi

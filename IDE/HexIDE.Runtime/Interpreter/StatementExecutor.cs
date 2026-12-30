@@ -80,6 +80,20 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // whatever On Error the handler has said since: the error goes to the caller (measured, #877).
     private bool Traps => errorMode != ErrorMode.None && !inHandler;
 
+    /// <summary>
+    /// Whether a run-time error raised now would be handled: by the innermost activation of <paramref name="stack"/>, or by a caller of
+    /// it as far down as the activation the program was entered at.
+    /// </summary>
+    internal static bool AnyTraps(IReadOnlyList<StatementExecutor> stack)
+    {
+        for (var i = stack.Count - 1; i >= 0; i--)
+        {
+            if (stack[i].Traps) return true;
+            if (stack[i].IsEntry) return false;
+        }
+        return false;
+    }
+
     // Whether an error raised now continues with the next statement: On Error Resume Next, and no handler running.
     private bool ResumesNext => errorMode == ErrorMode.ResumeNext && !inHandler && !OverriddenByAllErrors();
 

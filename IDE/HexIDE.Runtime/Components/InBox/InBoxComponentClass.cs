@@ -133,8 +133,17 @@ public abstract class InBoxComponentClass : ComponentBaseClass, IComponentMember
         if (instance.GetPropertyOrDefault(ExtentBasisProperty) is { } basis
             && Math.Abs(basis.Width - width) < 1e-9 && Math.Abs(basis.Height - height) < 1e-9)
             return readX is { } x && readY is { } y ? (x, y) : DefaultExtent;
-        return (Extent((int)Math.Round(width)), Extent((int)Math.Round(height)));
+        return SizeExtents(instance);
     }
+
+    /// <summary>
+    /// The extents of the size <paramref name="instance"/> has. VB6 shows a control at its extents, whatever its Width and Height are, and
+    /// one that was read without any at 100 by 50 pixels or less, which it then saves (measured, #9238). Written with these instead, such a
+    /// form looks in VB6 as it does here.
+    /// </summary>
+    protected static (int X, int Y) SizeExtents(ComponentInstance instance) =>
+        (Extent((int)Math.Round(instance.GetPropertyOrDefault(VBProperties.WidthProperty))),
+            Extent((int)Math.Round(instance.GetPropertyOrDefault(VBProperties.HeightProperty))));
 
     /// <summary>
     /// The issue that tracks the in-box control <paramref name="typeName"/> names, such as #1085 for

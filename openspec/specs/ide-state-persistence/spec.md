@@ -120,6 +120,8 @@ arrangement on the next launch.
 - **WHEN** Immediate, Locals, Watches and Call Stack are opened in their home region, in any order and with restarts between
 - **THEN** they stand side by side in one row under the documents, in their home order and each at the row's full height
 - **AND** the row takes 30% of the height at first, and keeps the height it's given when its last tool is closed and shown again
+- **AND** each gets a share of the row that can be seen, also where somebody has docked those already there over one another; the same goes for
+  the windows at the right edge ([#9256](https://github.com/hexide-io/HexIDE/issues/9256))
 
 #### Scenario: A layout saved before the row
 - **WHEN** a session or named layout of version 2 or older has bottom tools stacked under the documents
