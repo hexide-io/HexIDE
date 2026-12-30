@@ -1421,6 +1421,36 @@ public sealed class RecoveryOffersTests : IDisposable
         messages.Should().BeEmpty();
     }
 
+    // A restore gives back a UserControl's new name, and none of the project's settings (#9259).
+    [Theory]
+    [InlineData("project", "Test.Dial"), InlineData("project, to a library's name", "Test.Dial"), InlineData("control", "Test.Knob")]
+    public async Task A_form_comes_back_with_the_names_that_its_control_has_then(string renamed, string type)
+    {
+        var vbp = WriteProject(dir);
+        File.WriteAllText(Path.Join(dir, "Dial.ctl"), "VERSION 5.00\r\nBegin VB.UserControl Dial \r\n   ClientHeight    =   1500\r\n"
+            + "   ClientWidth     =   3000\r\nEnd\r\nAttribute VB_Name = \"Dial\"\r\n");
+        File.WriteAllText(Path.Join(dir, "Form1.frm"), "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption = \"Form1\"\r\n   Begin Test.Dial Dial1 \r\n"
+            + "      Height          =   1500\r\n      Left            =   120\r\n      Top             =   120\r\n      Width           =   3000\r\n"
+            + "   End\r\n   Begin VB.CommandButton Command1 \r\n      Caption         =   \"Go\"\r\n      Height          =   375\r\n      Left            =   120\r\n"
+            + "      Top             =   1800\r\n      Width           =   1200\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n");
+        File.WriteAllText(vbp, File.ReadAllText(vbp) + "UserControl=Dial.ctl\r\n");
+        var first = await Opened(vbp);
+        if (renamed.StartsWith("project")) first.Project.Name = renamed == "project" ? "Shop" : "VB";
+        else ModuleRename.Apply(Module(first.Project, "Dial"), "Knob", first.Bus);
+        first.Project.Forms[0].UpdateCode(first.Project.Forms[0].Code + "'typed\r\nBegin Shop.Total\r\n");
+        Crash(first);
+
+        var second = await Reopened(vbp);
+
+        messages.Should().BeEmpty();
+        var form = second.Project.Forms[0];
+        form.Code.Should().Contain("'typed").And.Contain("Begin Shop.Total", "that's a call in the code");
+        form.Components.Should().HaveCount(3, "both controls are there, and none is kept as text");
+        await second.Service.SaveProject(second.Project, saveAs: false);
+        File.ReadAllText(Path.Join(dir, "Form1.frm")).Should().Contain($"   Begin {type} Dial1 ").And.Contain("   Begin VB.CommandButton Command1 ").And.Contain("'typed");
+        File.ReadAllText(vbp).Should().Contain("Name=\"Test\"");
+    }
+
     [Fact]
     public async Task Two_modules_that_changed_names_with_each_other_keep_their_own_files()
     {

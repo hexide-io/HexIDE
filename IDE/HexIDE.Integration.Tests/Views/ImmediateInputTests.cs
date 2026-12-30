@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -88,6 +89,32 @@ public class ImmediateInputTests
             Wheel(-100);
             Print(91, 100);
             InView().Should().EndWith(101);
+
+            // The window is made much higher, and lower again.
+            window.Height = 700;
+            Dispatcher.UIThread.RunJobs();
+            Print(101, 160);
+            InView().Should().EndWith(161);
+            window.Height = 250;
+            Dispatcher.UIThread.RunJobs();
+            Print(161, 170);
+            InView().Should().EndWith(171);
+
+            // Back to the end while the program goes on printing: what isn't on the screen yet doesn't count.
+            Wheel(100);
+            Print(171, 180);
+            InView().Should().StartWith(1);
+            vm.Document.Insert(vm.Document.TextLength, "line 181 \n");
+            ((IScrollable)text).Offset = new Vector(0, text.GetVisualTopByDocumentLine(181) + text.DefaultLineHeight - text.Bounds.Height);
+            Dispatcher.UIThread.RunJobs();
+            InView().Should().EndWith(182);
+
+            // Everything is deleted by somebody who stands at the top.
+            Wheel(100);
+            vm.Document.Remove(0, vm.Document.TextLength);
+            Dispatcher.UIThread.RunJobs();
+            Print(1, 40);
+            InView().Should().EndWith(41);
 
             // One long line is followed down and not along.
             vm.Document.Insert(vm.Document.TextLength, new string('x', 5000));

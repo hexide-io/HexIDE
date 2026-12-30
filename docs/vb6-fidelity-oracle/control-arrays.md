@@ -364,6 +364,32 @@ rules out the running form's own array being looked in first). The bare name is 
 
 **Not measured:** two instances of one form class; an array inside a UserControl or an MDI child; a menu array.
 
+### `Load` of an element as a form's first use of a control (2026-12-30, #9276, `/make`, native and p-code, SP6)
+
+**The question.** The first use of a control loads its form. When the first use is `Load Lb(F())` in the form's own Sub, is `F` called before the form's Load event or after it?
+
+**The probe:** Form2 has a Label `Lb` with `Index` 0, and 14 Subs. Each was called on a new, unloaded Form2, and the form wrote down `Initialize`, `Load`, each call of its functions and what it had at the end. Native code and p-code wrote the same lines.
+
+| The Sub's first statement | In order | Elements afterwards |
+|---|---|---|
+| `Load Lb(1)` | Load event | 0, 1 |
+| `For i = 1 To 3: Load Lb(i): …` | Load event, once | 0 to 3 |
+| `Load Lb(F())`, `Load Me.Lb(F())` | **`F`, then the Load event** | 0, 1 |
+| `Load Lb(FU())`, where `FU` reads `Lb.Count` | `FU` begins, the Load event, `FU` goes on | 0, 1 |
+| `Load Lb(FB())`, where `FB` raises 1000 | `FB`, error 1000, and no Load event before it | 0 |
+| `Load Lb("x")` | **error 13, and no Load event before it** | 0 |
+| `Load Lb(0)` | Load event, then error 360 | 0 |
+| `Unload Lb(F())`, with no element 1 | `F`, Load event, error 340 | 0 |
+| `Lb(F() - 1).Caption = 5` | **`F`, then the Load event** | 0 |
+| `Lb(0).Caption = F()` | `F`, then the Load event | 0 |
+| `n = Lb.Count`, then `Load Lb(F())` | the Load event at the count, then `F` | 0, 1 |
+| `Load Me`, then `Load Lb(F())` | the Load event, then `F` | 0, 1 |
+
+So the index is worked out and made a number first, and the array is looked at afterwards. That look loads the form. (discriminating: `"x"` as the index, whose error 13 comes with the form still unloaded; rules out that VB6 loads the form at the statement's beginning)
+In the two rows with an error before the Load event, the event came later, when the probe counted the elements.
+
+**HexIDE** on main at `b85f8368a` ends the program at `Load Lb(1)` as the first use (#9276).
+
 ### A loaded element's TabIndex, and the order For Each gives (2026-12-22, #7954 and #8004, `/make`, native and p-code, SP6)
 
 **The question.** `Arr(1)` read TabIndex 17 above, unexplained. What does a loaded element take, and what does `Unload` do to the rest?

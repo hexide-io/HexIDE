@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
 using HexIDE.Events;
@@ -9,6 +10,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
+using HexIDE.VisualDesigner;
 using Serilog;
 
 namespace HexIDE.IDE;
@@ -34,14 +36,41 @@ public sealed class HeaderRefresher : IHeaderRefresher, IDisposable
         this.dock = dock;
         this.breakpoints = breakpoints;
         this.bookmarks = bookmarks;
-        subscription = eventBus.Subscribe<FormLayoutChangedEvent>(e => LayoutChanged(e.Form));
-        nameSubscription = eventBus.Subscribe<DocumentNameChangedEvent>(e => NameChanged(e.Document));
+        subscription = eventBus.Subscribe<FormLayoutChangedEvent>(e =>
+        {
+            LayoutChanged(e.Form);
+            if (e.Form.OwningModule is { } module)
+                TellWhatHolds(module);
+        });
+        nameSubscription = eventBus.Subscribe<DocumentNameChangedEvent>(e =>
+        {
+            NameChanged(e.Document);
+            if (e.Document.Module is { } module)
+                TellWhatHolds(module);
+        });
     }
 
     public void Dispose()
     {
         subscription.Dispose();
         nameSubscription.Dispose();
+    }
+
+    // The name each UserControl had when the open windows were last told.
+    private readonly ConditionalWeakTable<ModuleDefinition, string> toldNames = new();
+
+    /// <inheritdoc/>
+    /// <remarks>A rename in the designer has no event of its own: it's a change of the layout like any other.</remarks>
+    public void TellWhatHolds(ModuleDefinition renamed)
+    {
+        if (renamed.Kind != ModuleKind.UserControl || toldNames.TryGetValue(renamed, out var told) && told == renamed.Name)
+            return;
+        toldNames.AddOrUpdate(renamed, renamed.Name);
+        foreach (var open in dock.OpenDocuments.ToList())
+            if (open is CodeEditorViewModel code && code.FormDefinition?.Owner == renamed.Owner)
+                code.RefreshModelModified();
+            else if (open is FormEditViewModel designer && designer.FormDefinition?.Owner == renamed.Owner)
+                designer.RefreshModified();
     }
 
     /// <summary>

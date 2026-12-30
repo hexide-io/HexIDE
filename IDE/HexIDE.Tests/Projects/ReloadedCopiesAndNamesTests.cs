@@ -634,6 +634,136 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
         Dirty(one).Should().Be(!restIsStillChanged);
     }
 
+    // A form's file names the UserControl on it. A checkout that renames the control writes both files, and nobody has touched either (#9259).
+    [AvaloniaTheory]
+    [InlineData(true, false), InlineData(false, false), InlineData(true, true)]
+    public async Task A_form_whose_control_is_renamed_in_the_same_change_is_read_again_without_a_question(bool controlFirst, bool nested)
+    {
+        var (holder, kind) = nested ? ("ctl", "UserControl") : ("frm", "Form");
+        string Holding(string control) => Source(holder, "Holder", "'original").Replace("End\r\n",
+            $"   Begin P.{control} Dial1 \r\n      Height          =   600\r\n      Left            =   120\r\n      Top             =   120\r\n      Width           =   900\r\n   End\r\nEnd\r\n");
+        File.WriteAllText(FileOf("Dial", "ctl"), Source("ctl", "Dial", "'original"));
+        File.WriteAllText(FileOf("Holder", holder), Holding("Dial"));
+        File.WriteAllText(ProjectFile, $"Type=Exe\r\n{kind}=Holder.{holder}\r\nUserControl=Dial.ctl\r\nName=\"P\"\r\n");
+        await service.OpenProject(ProjectFile);
+        boxes.Clear();
+        var project = manager.LoadedProjects.Single();
+        var dial = Module(project, "Dial.ctl");
+        object held = nested ? Module(project, "Holder.ctl") : project.Forms.Single();
+        FormDefinition Designer() => held as FormDefinition ?? ((ModuleDefinition)held).FormPart!;
+        Designer().Components.Should().HaveCount(2);
+        reloadConflicts = false;
+
+        Outside(FileOf("Dial", "ctl"), Source("ctl", "Knob", "'theirs"));
+        Outside(FileOf("Holder", holder), Holding("Knob").Replace("'original", "'theirs"));
+        await Changed(controlFirst ? [FileOf("Dial", "ctl"), FileOf("Holder", holder)] : [FileOf("Holder", holder), FileOf("Dial", "ctl")]);
+
+        conflicts.Should().BeEmpty("nobody has touched either of them");
+        dial.Name.Should().Be("Knob");
+        Code(held).Should().Contain("'theirs");
+        Designer().Components.Should().HaveCount(2, "the control is on it");
+        (Dirty(dial), Dirty(held)).Should().Be((false, false));
+    }
+
+    // The control's file came first, and the form's with the next batch. What somebody typed in between is theirs.
+    [AvaloniaTheory]
+    [InlineData("nothing typed"), InlineData("typed before"), InlineData("typed after"), InlineData("both controls renamed"), InlineData("the name came free later")]
+    public async Task A_form_whose_control_was_renamed_by_its_file_is_asked_about_only_where_somebody_typed(string how)
+    {
+        string Holding(string first, string second, string code) => Source("frm", "Holder", code).Replace("End\r\n", Placed(first, "Dial1") + Placed(second, "Gauge1") + "End\r\n");
+        static string Placed(string control, string name) => $"   Begin P.{control} {name} \r\n      Height          =   600\r\n      Left            =   120\r\n      Top             =   120\r\n      Width           =   900\r\n   End\r\n";
+        File.WriteAllText(FileOf("Dial", "ctl"), Source("ctl", "Dial", "'original"));
+        File.WriteAllText(FileOf("Gauge", "ctl"), Source("ctl", "Gauge", "'original"));
+        File.WriteAllText(FileOf("Knob", "bas"), Source("bas", how == "the name came free later" ? "Knob" : "Other", "'original"));
+        File.WriteAllText(FileOf("Holder", "frm"), Holding("Dial", "Gauge", "'original"));
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Holder.frm\r\nUserControl=Dial.ctl\r\nUserControl=Gauge.ctl\r\n"
+            + $"Module={(how == "the name came free later" ? "Knob" : "Other")}; Knob.bas\r\nName=\"P\"\r\n");
+        await service.OpenProject(ProjectFile);
+        boxes.Clear();
+        var form = manager.LoadedProjects.Single().Forms.Single();
+        using var designer = new HexIDE.VisualDesigner.FormEditViewModel(null!, events, service, null!, null!,
+            Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
+        documents.OpenDocuments.Returns([designer]);
+        var second = how == "both controls renamed" ? "Meter" : "Gauge";
+        if (how == "typed before") Edit(form, "'mine");
+        Outside(FileOf("Dial", "ctl"), Source("ctl", "Knob", "'theirs"));
+        Outside(FileOf("Gauge", "ctl"), Source("ctl", second, "'theirs"));
+        Outside(FileOf("Knob", "bas"), Source("bas", "Other", "'theirs"));
+        await Changed(FileOf("Dial", "ctl"), FileOf("Gauge", "ctl"), FileOf("Knob", "bas"));
+        Module(form.Owner, "Dial.ctl").Name.Should().Be("Knob");
+        Dirty(form).Should().BeTrue("its own file still names the control as it was");
+        designer.IsModified.Should().BeTrue("and its window says so");
+        if (how == "typed after") Edit(form, "'mine");
+        conflicts.Should().BeEmpty();
+
+        Outside(FileOf("Holder", "frm"), Holding("Knob", second, "'theirs"));
+        await Changed(FileOf("Holder", "frm"));
+
+        var typed = how.StartsWith("typed");
+        conflicts.Should().HaveCount(typed ? 1 : 0);
+        Code(form).Contains("'mine").Should().Be(typed);
+        Code(form).Contains("'theirs").Should().Be(!typed);
+        form.Components.Should().HaveCount(3, "both controls are on it");
+        Dirty(form).Should().Be(typed);
+    }
+
+    // A project file that changed as well opens the project again, and there's nothing in it to ask about first.
+    [AvaloniaFact]
+    public async Task A_project_whose_control_was_renamed_by_its_file_is_opened_again_without_a_question()
+    {
+        service.FilesToCome = TimeSpan.Zero;
+        string Holding(string control) => Source("frm", "Holder", "'original").Replace("End\r\n", $"   Begin P.{control} Dial1 \r\n      Height          =   600\r\n      Width           =   900\r\n   End\r\nEnd\r\n");
+        File.WriteAllText(FileOf("Dial", "ctl"), Source("ctl", "Dial", "'original"));
+        File.WriteAllText(FileOf("Holder", "frm"), Holding("Dial"));
+        File.WriteAllText(FileOf("New", "bas"), Source("bas", "New", ""));
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Holder.frm\r\nUserControl=Dial.ctl\r\nName=\"P\"\r\n");
+        await service.OpenProject(ProjectFile);
+        var before = manager.LoadedProjects.Single();
+        Outside(FileOf("Dial", "ctl"), Source("ctl", "Knob", "'theirs"));
+        await Changed(FileOf("Dial", "ctl"));
+        Dirty(before.Forms.Single()).Should().BeTrue();
+
+        Outside(FileOf("Holder", "frm"), Holding("Knob"));
+        Outside(ProjectFile, File.ReadAllText(ProjectFile) + "Module=New; New.bas\r\n");
+        (await service.TakeProjectFileChange(before, () => false, [])).Should().Be(ProjectFileChange.Reopened);
+
+        conflicts.Should().BeEmpty();
+        var now = manager.LoadedProjects.Single();
+        now.Should().NotBeSameAs(before);
+        now.Forms.Single().Components.Should().HaveCount(2, "the control is on it");
+        Dirty(now.Forms.Single()).Should().BeFalse();
+    }
+
+    // No to updating a copy leaves it with text that's in no file any more. That's asked about, whatever its control is called.
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task A_copy_that_was_left_behind_is_asked_about_though_only_its_controls_name_is_new(bool leftBehind)
+    {
+        service.FilesToCome = TimeSpan.Zero;
+        var lists = new List<string>();
+        windows.ShowDialog(Arg.Any<HexIDE.Forms.ViewModels.SaveChangesViewModel>()).Returns(call =>
+        {
+            lists.AddRange(call.Arg<HexIDE.Forms.ViewModels.SaveChangesViewModel>().ChangedFiles.Select(file => file.Name));
+            return Task.FromResult(false);
+        });
+        File.WriteAllText(FileOf("Dial", "ctl"), Source("ctl", "Dial", "'original"));
+        File.WriteAllText(FileOf("Holder", "frm"), Source("frm", "Holder", "'original").Replace("End\r\n",
+            "   Begin P.Dial Dial1 \r\n      Height          =   600\r\n      Width           =   900\r\n   End\r\nEnd\r\n"));
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Holder.frm\r\nUserControl=Dial.ctl\r\nName=\"P\"\r\n");
+        await service.OpenProject(ProjectFile);
+        var project = manager.LoadedProjects.Single();
+        var form = project.Forms.Single();
+        Outside(FileOf("Dial", "ctl"), Source("ctl", "Knob", "'theirs"));
+        await Changed(FileOf("Dial", "ctl"));
+        Dirty(form).Should().BeTrue();
+        Outside(FileOf("Holder", "frm"), File.ReadAllText(FileOf("Holder", "frm")).Replace("P.Dial", "P.Knob"));
+
+        var again = await service.ReloadProjectFile(project, new Dictionary<object, string>(), leftBehind ? [form] : []);
+
+        again.Should().Be(!leftBehind, "Cancel keeps the project open");
+        lists.Should().Equal(leftBehind ? ["Holder"] : []);
+    }
+
     // The answer to a question can set a name free, so nothing is said about it before (found by a review of #8587).
     [AvaloniaTheory]
     [InlineData("bas", true), InlineData("bas", false), InlineData("ctl", true), InlineData("ctl", false)]

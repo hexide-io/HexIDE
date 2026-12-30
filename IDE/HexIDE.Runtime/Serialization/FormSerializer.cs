@@ -67,6 +67,7 @@ public class FormSerializer
         var sourceExt = System.IO.Path.GetExtension(formFileName).ToLowerInvariant();
         var companionExt = sourceExt switch { ".ctl" => ".ctx", ".pag" => ".pgx", _ => ".frx" };
         var frxName = System.IO.Path.ChangeExtension(formFileName, companionExt);
+        var controlsAtRead = element.Components[0].GetPropertyOrDefault(FormDeserializer.ProjectControlsAtReadProperty);
         // No MDI designer edits in this slice: preserve its header, including unmodelled properties (#5313).
         if (element.RootVBTypeName == "VB.MDIForm"
             && element.Components[0].GetPropertyOrDefault(MDIFormRootClass.Source) is { } mdiSource)
@@ -78,7 +79,7 @@ public class FormSerializer
                     @"(?im)^([ \t]*Begin[ \t]+VB\.MDIForm[ \t]+)\S+",
                     line => line.Groups[1].Value + element.Name);
             var citedHeader = System.Text.RegularExpressions.Regex.Replace(mdiHeader, @"[^\r\n]+",
-                line => citations.Cite(line.Value, mdiSource.Records));
+                line => citations.Cite(PlacedControlNames.AsTheyAre(line.Value, controlsAtRead), mdiSource.Records));
             var (header, companion) = citations.Resolve(citedHeader, frxName);
             return (header + code, companion);
         }
@@ -129,7 +130,7 @@ public class FormSerializer
         void WriteVerbatimBlock(ComponentInstance.PreservedSubtree block)
         {
             foreach (var line in block.Text.Split(["\r\n", "\n"], StringSplitOptions.None))
-                vb.WriteVerbatimLine(citations.Cite(line, block.Records));
+                vb.WriteVerbatimLine(citations.Cite(PlacedControlNames.AsTheyAre(line, controlsAtRead), block.Records));
         }
 
         // Modelled children and preserved verbatim blocks, interleaved at the position each block holds:
@@ -181,7 +182,10 @@ public class FormSerializer
                   + "component claimed by two parents. Refusing to write a corrupted .frm.");
 
             var inBox = component.BaseClass as InBoxComponentClass;
-            vb.Begin(inBox?.TypeNameOf(component) ?? component.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
+            // The project's own is asked for its module: an instance goes on giving the name that its class first gave (#5609).
+            vb.Begin(inBox?.TypeNameOf(component) ?? (UserControlComponentClass.ModuleOf(component.BaseClass) is { } own
+                    ? UserControlComponentClass.TypeNameOf(own) : component.VBTypeName),
+                component.GetPropertyOrDefault(VBProperties.NameProperty)!,
                 unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
             WriteAllProperties(vb, component, citations, EncodeTextRecord, isSubMenu, formFont: formFont);

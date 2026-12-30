@@ -23,10 +23,23 @@ public class UserControlComponentClass : ComponentBaseClass
 
     public override bool IsContainer => true;
 
-    public override string Name =>
-        _typeName.Contains('.') ? _typeName[(_typeName.LastIndexOf('.') + 1)..] : _typeName;
+    public override string Name => ClassName;
 
-    public override string VBTypeName => _typeName;
+    /// <summary>
+    /// Its project's name and its own, as they are now, which is what a form that holds one of these is saved with. Saved with the
+    /// names it was read under, a form named a control that no project had once either was renamed (#9259).
+    /// </summary>
+    public override string VBTypeName => _formPart.OwningModule is { } module ? TypeNameOf(module) : _typeName;
+
+    internal static string TypeNameOf(ModuleDefinition module) => $"{module.Owner.Name}.{module.Name}";
+
+    /// <summary>The project's UserControl that a class stands for, and null for any other class.</summary>
+    internal static ModuleDefinition? ModuleOf(IComponentClass componentClass) => componentClass switch
+    {
+        UserControlComponentClass control => control._formPart.OwningModule,
+        PlaceholderComponentClass placeholder => placeholder.Module,
+        _ => null,
+    };
 
     internal FormDefinition Definition => _formPart;
 

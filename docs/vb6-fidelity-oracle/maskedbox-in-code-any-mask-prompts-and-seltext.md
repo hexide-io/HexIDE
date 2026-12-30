@@ -10,12 +10,12 @@
 - **`Mask = ""` takes the mask away and leaves the text as it is,** prompts too: `12__` stays `12__`. `MaxLength` is 64 then.
 - **A new mask keeps the text only if the text fits it exactly,** in length and in every place: `12__` from `####` is kept by `&&&&`. Else the box is empty. `>` and `<` change the text that's kept.
 - **`Change` comes once for a new mask,** and twice if the mask is shorter than the text: first with the old text, then with the new.
-- **`Text =` with a mask wants the whole text, prompts and literals in their places.** Anything else is 380, and **empties the box**: what was there before is gone, and `Change` runs. A text longer than the mask also leaves its own length in `MaxLength`.
+- **`Text =` with a mask wants the whole text, prompts and literals in their places.** Anything else is 380 and leaves the text as it was, and `Change` runs. (Corrected 2026-12-30: this said that it empties the box, which each row's box had been before. See [the other members](maskedbox-autotab-format-and-leaving-it.md).) A text longer than the mask also leaves its own length in `MaxLength`.
 - **A `9` takes digits, spaces, `+` and `-`,** a `#` only digits, an `&` and a `C` anything, an `a` letters, digits and spaces, an `A` letters and digits, a `?` letters. Letters like `é` count as letters.
 - **`PromptChar =` puts the new prompt in the empty places.** Any one character will do, a digit or a literal's too: with `"1"`, `11-31` has the one digit `3`, and a real `1` typed by code counts as empty. None or two characters are 380.
 - **With `PromptInclude` False** `Text` reads without prompts and literals, and takes `1234`, `12`, `""` and `12-34` alike.
 - **`FormattedText`** is the text put through `Format`, with spaces for prompts. The text itself stays.
-- **`SelText =`** takes the selection out, puts in every character that fits, and lets the rest move up: digits after it aren't lost until there's no more room. What doesn't fit is dropped without an error, literals are skipped, and the caret and the selection's length stay.
+- **`SelText =`** takes the selection out, puts in every character that fits, and lets the rest move up: digits after it aren't lost until there's no more room. What doesn't fit is dropped without an error, literals are skipped, and the caret and the selection's length stay. That's for a box without the focus, as here; in one with the focus both are 0 afterwards ([measured](maskedbox-autotab-format-and-leaving-it.md)).
 - **One case is otherwise: a selection that starts on a literal.** Then everything up to the same literal in the new text is dropped, and what stood behind it too: `9` in place of the `-` gives `12-__`, `7-8` gives `12-83`.
 - **`ClipMode` 1 reads `SelText` without literals.** One reading I have no rule for: the first two places of `12-34`, selected, read `1234`.
 - **`ClipMode`, `BorderStyle` and `Appearance`** take 0 and 1, else 380. `SelStart` and `SelLength` take 99 as the end of the text, and 70000 and -1 are 380. `MaxLength` takes 1 to 64 here, and 0, -1 and 99 are 380.
@@ -60,7 +60,7 @@
 
 ### `Text =`, by mask
 
-`Text`, or the error; after an error `Text` is the empty mask.
+`Text`, or the error; after an error `Text` is what it was before, here the empty mask.
 
 | `Text =` | `##-##` | `99-99` | `&&-&&` | `CC-CC` | `AA-AA` | `aa-aa` | `??-??` |
 |---|---|---|---|---|---|---|---|

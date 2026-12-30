@@ -8248,9 +8248,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return false;
         else if (!TryResolveStatementQualifier(lead, out qualifier))
         {
-            // `FileSystem.Kill f`: the module goes without its library as well (measured, #8845).
+            // `FileSystem.Kill f`: the module goes without its library as well, unless the program has something of that name (measured, #8845).
             if (!LibraryStatements.ContainsKey(memberName) || !BasicInterpreter.IsIntrinsicModuleSegment(lead)
-                || interpreter.ExecutionContext.TryInspectVariable(currentEnv, lead, out _))
+                || interpreter.ExecutionContext.TryInspectVariable(currentEnv, lead, out _) || interpreter.IsProgramsOwn(lead, currentModule))
                 return false;
             qualifier = new BasicInterpreter.QualifierTarget(BasicInterpreter.QualifierKind.Library, null, null, "VBA");
             RequireInLibrary(memberName, qualifier.Name, lead);

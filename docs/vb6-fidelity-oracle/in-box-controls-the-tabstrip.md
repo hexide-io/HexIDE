@@ -32,6 +32,81 @@
 - **The TabStrip has no default member.** `v = TabStrip1` is **438**.
 - **A Tab's default is Caption.** `v = Tabs(1)` read the caption, and `Tabs(1) = "Renamed"` set it.
 
+### The inside, the tabs' places and their pictures, in every layout (2026-12-30, #1089, `/make`, native and p-code, SP6)
+
+**The question.** Programs place their frames with `ClientLeft`, `ClientTop`, `ClientWidth` and `ClientHeight`. The first probe had these for a few strips. What rule gives them, and each tab's `Left`, `Top`, `Width` and `Height`?
+
+**The probe.** 258 rows on a Windows 10 guest at 96 dpi, native and p-code alike: a strip of 5000 × 3000 twips at 120, 120, with captions of eight lengths, 14 tabs, 14 fonts, three ImageLists, the three Styles, the four Placements, the widths and `MultiRow`. Each row reads the inside and every tab, and the width and the height of its caption in the strip's font. All numbers here are pixels from the strip's corner.
+
+| h is a line's height in the font | `Style` 0 | `Style` 1, 2 |
+|---|---|---|
+| a tab's height H | h + 5, at least the ImageList's height + 3 | h + 8, at least the ImageList's height + 6 |
+| the first tab | 2, 2 | 2, 0; with `MultiRow` 0, 0 |
+| between two tabs | 0 | 3 with `Style` 1, 10 with `Style` 2 |
+| a tab's width | the caption + 12, at least `TabMinWidth` | the same |
+| with a picture | the picture's width + 6 more | the same |
+| `ClientLeft`, `ClientTop` | 4, H + 4 | the same |
+| `ClientWidth`, `ClientHeight` | the width - 8, the height - H - 8 | the same |
+
+- **105 rows in one line at the top follow this,** in fonts from MS Sans Serif 8 (h 13, H 18) to Times New Roman 24 (h 36, H 41). (discriminating: Arial 8, whose h is 14 where MS Sans Serif 8 has 13, gives H 19; rules out a height taken from the size in points)
+- `TabMinWidth` is 1 cm at the start, 38 pixels. It takes a Single from 0 up and reads back in hundredths of a millimetre, 100 as 99.77953. -1, -0.4 and True are 380, a text that's no number 13, Null 94. An `&` in the caption isn't counted, `&&` once.
+- **The ImageList makes the tabs higher as soon as it's bound,** also when no tab has a picture. A picture without a caption counts its width + 18.
+- Without a tab the inside is 4, 4 and 8 less each way.
+- **An inside smaller than nothing comes back positive:** a strip 5 × 5 reads 3 × 21. One set to 0 × 0 counts as 2 × 2.
+- **The strip stands on whole pixels, each edge rounded for itself:** 5000 twips are 333 from 120, and 334 from 7.
+- What a program reads is those pixels in hundredths of a millimetre, `(pixels * 2540 + 48) \ 96`, so 12 are 318 and 180.2835 twips, and -16 are -422.
+- **The first button stands at 2,** in 46 rows with the `Style` set before and after the tabs, saved in the form, shown and not, and at 0 only with `MultiRow`. The row further down that has it at 0 doesn't say whether `MultiRow` was on.
+- `HotTracking`, `Separators`, `TabStyle`, `Enabled`, `Visible`, `ShowTips`, `MultiSelect` and which tab is selected change nothing. Before the form is shown the numbers are the same as after.
+
+**`TabWidthStyle` 2, fixed:** each tab is `TabFixedWidth` wide, and 96 when both that and `TabFixedHeight` are 0. With only a `TabFixedHeight` **the tabs are 0 wide.** `TabFixedHeight` is H as it stands: 500 twips are 33, 100 are 7. `TabWidthStyle` 0 and 1 don't look at them.
+
+**The other sides:**
+
+| | the tabs | the inside |
+|---|---|---|
+| `Placement` 1, `Style` 0 | at the height - H - 2 | 4, 4, the same size |
+| `Placement` 1, `Style` 1 or 2 | at the height - H | 4, 4, and **only 8 high** |
+| `Placement` 2, `Style` 0, MS Sans Serif 8 | a column at 2, 19 wide, each as long as its width above | 23, 4, 306 × 192 |
+| `Placement` 3, `Style` 0 | the same at 312 | 4, 4, 306 × 192 |
+| `Placement` 2, `Style` 1 | a column at 0, 22 wide | 153, 4, **176 × 192**, with one column |
+
+- **With `Style` 1 and 2 along the bottom or the sides, the inside isn't what's left.** Nobody could use it, so it reads as a fault of VB6's, not as a rule.
+- `Placement` 2 and 3 set `MultiRow`. Setting it back to False puts the tabs along the top again, whatever `Placement` reads.
+- At the side H isn't h + 5: 19 with MS Sans Serif 8 and with Arial 8, 20 with Tahoma 8, 23 with Segoe UI 9, whose h are 13, 14, 13 and 15.
+
+**`MultiRow` with 14 tabs,** each 40 or 46 wide in a strip of 333:
+- Two rows of 7, though 8 would fit in the first. They're stretched to fill 329 between them: 47 each in the first, 43 and 49 in the second.
+- The row of the selected tab stands next to the inside, and the others move, not only the selected tab.
+- With `TabWidthStyle` 1 or 2 nothing is stretched.
+- `ClientTop` goes down by H for each row, 18 with `Style` 0. With `Style` 1 and 2 by H + 3, and there the first row stood at the top though its tab was selected.
+
+**More tabs than fit, without `MultiRow`,** in 46 more rows for each `Style`, with 14 tabs of 40 and 46 in strips of 40 to 600:
+- **Two arrows, 34 × 17 together, stand at the right edge,** 1 from the top with `Style` 0 and 4 with 1 and 2. They're hidden while all tabs fit.
+- **The right one moves the row by one tab,** until the last tab ends left of the arrows, or is itself the first. The left one goes back. They select nothing.
+- **A tab that's selected comes into sight:** one left of the first in sight becomes the first. One that ends beyond the arrows moves the row until it ends before them. In 333 the 9th puts the 3rd at 2, the 14th the 9th, and then the 13th moves nothing and the 4th puts itself first. In 80, where no tab fits beside the arrows, the selected one stands first.
+- With `Style` 1 a selection moves the row by less than whole tabs: the 9th left the 4th at 11. The arrows put a tab at 2 again.
+- Each tab's `Left` says where it stands, so `Tabs(1).Left` is -318 from the strip's corner with the 9th at 2.
+- Made wide enough, the strip has its first tab at 2 again.
+
+**A tab's picture**
+
+| `Tabs(1).Image =`, or `Tabs.Add`'s last argument | |
+|---|---|
+| 1, "p", 1.5 | taken, and read back as given: Integer 1, "p", Double 1.5 |
+| 0, Empty | no picture |
+| 99, -1, True | 35600, "Index out of bounds" |
+| a key that isn't there | 35601, "Element not found" |
+| Null, Nothing | 35603, "Invalid key" |
+| 1 without an ImageList | 35613, "ImageList must be initialized before it can be used" |
+
+- `ImageList =` takes an ImageList with and without `Set`, `ImageList1.Object` too, and Nothing. A Frame is 35610, "Invalid object", Null 424.
+- **Another ImageList, or Nothing, sets every tab's `Image` to 0.**
+- An ImageList without a picture in it is 35613, and the old one stays.
+- What rounds to 0 is taken without a list too: 0.4 and False. All others need one.
+- While it's bound, `ListImages.Remove`, `Clear` and an `Add` in front of others are 35617, "ImageList cannot be modified while another control is bound to it". An `Add` at the end is taken.
+
+**HexIDE** on main at `b85f8368a` stops at `ClientLeft` and the others, at `ImageList` and `Image`, and when a strip is shown whose tabs don't fit.
+
 ### Defaults
 
 | Read | Logged |

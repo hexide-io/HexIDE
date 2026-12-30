@@ -12,6 +12,9 @@ public partial class ImmediateToolView : UserControl
     // Whether the window stands at its end, and whether there's something there that hasn't come into view yet.
     private bool follows = true, printed;
 
+    // How far down its text went when it was last laid out. What's printed after that isn't on the screen yet.
+    private double end;
+
     public ImmediateToolView()
     {
         InitializeComponent();
@@ -23,18 +26,21 @@ public partial class ImmediateToolView : UserControl
         Loaded += ShowCaret;
         // What's printed comes into view, as long as the window stands at its end (#9266). Whoever has scrolled up to read something stays there.
         var view = Editor.TextArea.TextView;
-        view.ScrollOffsetChanged += (_, _) => follows = LastLinesEnd() <= view.ScrollOffset.Y + view.Bounds.Height + 1;
+        view.ScrollOffsetChanged += (_, _) => follows = StandsAtItsEnd();
         Editor.TextChanged += (_, _) => printed = true;
         // Only then does the editor know how long its text is.
         Editor.LayoutUpdated += (_, _) =>
         {
-            if (!printed)
-                return;
-            printed = false;
+            end = LastLinesEnd();
+            // The end comes into view without any scrolling too, where the window is made higher or its text is deleted.
+            follows |= StandsAtItsEnd();
             // Up and down alone: a long line isn't followed to its end.
-            if (follows)
-                view.MakeVisible(new Rect(view.ScrollOffset.X, LastLinesEnd() - view.DefaultLineHeight, 0, view.DefaultLineHeight));
+            if (printed && follows)
+                view.MakeVisible(new Rect(view.ScrollOffset.X, end - view.DefaultLineHeight, 0, view.DefaultLineHeight));
+            printed = false;
         };
+
+        bool StandsAtItsEnd() => end <= view.ScrollOffset.Y + view.Bounds.Height + 1;
 
         double LastLinesEnd() => Editor.Document is { } document ? view.GetVisualTopByDocumentLine(document.LineCount) + view.DefaultLineHeight : 0;
 

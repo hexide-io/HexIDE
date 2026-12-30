@@ -66,6 +66,12 @@ public interface IHeaderRefresher
     void NameChanged(DocumentIdentity document);
 
     /// <summary>
+    /// Has the open windows look again whether they're unsaved, once a UserControl has another name. A form or UserControl that holds it
+    /// names it in its file, and so is unsaved with nothing changed in its own window (#9259).
+    /// </summary>
+    void TellWhatHolds(ModuleDefinition renamed);
+
+    /// <summary>
     /// Moves a document's breakpoints and bookmarks by the change in the header's line count. Marks inside
     /// the old header stay where they are. An open window's prefix refresh moves both marks through its
     /// document change. Whole-text reloads still shift both here.

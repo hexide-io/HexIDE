@@ -12,6 +12,23 @@ public static class PreservedControlText
 {
     private static readonly Regex TabIndexLine = new(@"^TabIndex\s*=\s*(\d+)", RegexOptions.IgnoreCase);
 
+    /// <summary>
+    /// A designer file's text as a project named <paramref name="now"/> has it, where it was written in one named
+    /// <paramref name="was"/>: each of the project's own UserControls is named there by its project as well (#9259).
+    /// </summary>
+    /// <param name="controls">What those UserControls are called. A project can have the name of a library, whose controls stay that one's.</param>
+    internal static string OfProject(string text, string was, string now, IReadOnlySet<string> controls)
+    {
+        if (was == now)
+            return text;
+        // The code below can call a Sub of that name.
+        var code = Regex.Match(text, @"^Attribute[ \t]", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        var designer = code.Success ? code.Index : text.Length;
+        return Regex.Replace(text[..designer], @"^([ \t]*Begin[ \t]+)" + Regex.Escape(was) + @"(?=\.(\w+)[ \t]+\w+[ \t]*\r?$)",
+            begin => controls.Contains(begin.Groups[2].Value) ? begin.Groups[1].Value + now : begin.Value,
+            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant) + text[designer..];
+    }
+
     /// <summary>The deepest control in a carried block, counting the block's own control as level 1.</summary>
     internal static int NestingDepth(string text)
     {

@@ -2216,7 +2216,7 @@ public partial class ProjectService : IProjectService
             ending?.Dispose();
         }
 
-        bool IsSettled(object asked) => settled.TryGetValue(asked, out var then) && then == StateOf(asked);
+        bool IsSettled(object asked) => settled.TryGetValue(asked, out var then) && then == StateOf(asked) || IsUntouchedButForNames(asked) && !behind.Contains(asked);
 
         async Task<bool> AskedAnything()
         {
