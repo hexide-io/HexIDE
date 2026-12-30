@@ -612,17 +612,16 @@ public sealed partial class ProjectLoader
 
     public static IReadOnlyDictionary<string, ComponentBaseClass> BuildUserControlRegistry(ProjectDefinition project)
     {
-        var projectName = project.Name;
         var dict = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
         foreach (var module in project.Modules)
         {
             if (module.Kind != ModuleKind.UserControl)
                 continue;
-            var typeName = $"{projectName}.{module.Name}";
+            var typeName = UserControlComponentClass.TypeNameOf(module);
             if (module.FormPart != null)
                 dict[typeName] = UserControlComponentClass.ForModule(typeName, module.FormPart, dict);
             else
-                dict[typeName] = PlaceholderComponentClass.ForType(typeName);
+                dict[typeName] = PlaceholderComponentClass.ForControl(module);
         }
         return dict;
     }

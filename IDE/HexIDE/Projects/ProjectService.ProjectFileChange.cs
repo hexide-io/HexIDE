@@ -99,7 +99,7 @@ public partial class ProjectService
             else
             {
                 eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-                if (HasAnythingUnsaved(project) || keptBack.Any(member => ReferenceEquals(MemberProject(member), project)))
+                if (HasAnythingUnsaved(project, IsUntouchedButForNames) || keptBack.Any(member => ReferenceEquals(MemberProject(member), project)))
                     instead = ProjectFileChange.Ask;
             }
             return instead == ProjectFileChange.Left;
@@ -286,7 +286,8 @@ public partial class ProjectService
         eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(key), Path.GetFileName(path))));
 
     // Whatever closing the project would ask about. A designer's list of controls can be ahead of the model.
-    private bool HasAnythingUnsaved(ProjectDefinition project) => IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty)
+    private bool HasAnythingUnsaved(ProjectDefinition project, Func<object, bool>? butFor = null) => IsDirty(project)
+        || project.Forms.Cast<object>().Concat(project.Modules).Any(member => MemberDirty(member) && butFor?.Invoke(member) != true)
         || UnsavedCarried(project).Any() || ProjectFileTab(project) is { IsModified: true } or { Applying: true }
         || documents?.OpenDocuments.OfType<FormEditViewModel>()
             .Any(designer => ReferenceEquals(designer.FormDefinition?.Owner, project) && designer.HasComponentsNotInModel) == true;

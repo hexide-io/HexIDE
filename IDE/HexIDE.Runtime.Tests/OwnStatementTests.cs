@@ -204,6 +204,74 @@ public class OwnStatementTests : BaseVBTestFixture
     }
 
     // What it isn't: a function, one of the other library or module, and a call with another number of arguments. VB6 doesn't compile any of them.
+    // The module's name in front, `FileSystem.Kill f`, where the program has something of that name (measured).
+    private const string Disk = "Public Sub Kill(a)\nDebug.Print \"own Kill\"\nEnd Sub\nPublic Sub FileCopy(a, b)\nDebug.Print \"own FileCopy\"\nEnd Sub\n"
+        + "Public Sub SetAttr(a, b)\nDebug.Print \"own SetAttr\"\nEnd Sub\nPublic Sub MkDir(a)\nDebug.Print \"own MkDir\"\nEnd Sub\nPublic Sub RmDir(a)\nDebug.Print \"own RmDir\"\nEnd Sub\n"
+        + "Public Sub ChDir(a)\nDebug.Print \"own ChDir\"\nEnd Sub\nPublic Sub Beep()\nDebug.Print \"own Beep\"\nEnd Sub\nPublic Sub Randomize()\nDebug.Print \"own Randomize\"\nEnd Sub\n";
+
+    private const string OwnFunction = "Function {0}() As Disk\nSet {0} = New Disk\nEnd Function\n", OwnProperty = "Property Get {0}() As Disk\nSet {0} = New Disk\nEnd Property\n";
+
+    public static TheoryData<string, string, string, string> OwnModuleNames()
+    {
+        var data = new TheoryData<string, string, string, string>();
+        foreach (var (module, statement) in new[]
+        {
+            ("FileSystem", "Kill f"), ("FileSystem", "FileCopy f, f & \"2\""), ("FileSystem", "SetAttr f, vbReadOnly"), ("FileSystem", "MkDir d & \"\\new\""), ("FileSystem", "RmDir d & \"\\empty\""),
+            ("FileSystem", "ChDir d"), ("Interaction", "Beep"), ("Math", "Randomize"),
+            // Where the library's module hasn't the statement, and two that hold only constants.
+            ("Strings", "Kill f"), ("Conversion", "Kill f"), ("DateTime", "Kill f"), ("Information", "Kill f"), ("Financial", "Kill f"), ("Constants", "Kill f"), ("KeyCodeConstants", "Kill f"),
+        })
+            foreach (var (here, elsewhere) in new[] { (OwnFunction, ""), (OwnProperty, ""), ("", "Public " + OwnFunction), ("", "Public " + OwnProperty), ("Private {0} As New Disk\n", "") })
+                data.Add(module, statement, string.Format(here, module), string.Format(elsewhere, module));
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(OwnModuleNames))]
+    public Task Something_of_the_programs_own_goes_before_the_librarys_module(string module, string statement, string here, string elsewhere) => OnTheDisk(async folder =>
+    {
+        var called = statement.Split(' ')[0];
+        var arguments = statement[called.Length..].Trim();
+
+        await RunModulesAndClasses($"{(here.StartsWith("Private") ? here : "")}Go\nSub Go()\nDim d, f\nd = \"{folder}\"\nf = d & \"\\a.txt\"\n{module}.{statement}\nCall {module}.{called}{(arguments.Length > 0 ? $"({arguments})" : "")}\n"
+            + $"With {module}\n.{statement}\nEnd With\nEnd Sub\n{(here.StartsWith("Private") ? "" : here)}", [("Module2", elsewhere)], [("Disk", Disk)]);
+
+        AssertDebugLog([.. Enumerable.Repeat(new Vb6Value("own " + called), 3)]);
+    });
+
+    // Another module's Private one isn't seen, a class or a Type doesn't hide it, and with VBA. in front it's always the library's (measured).
+    [Theory]
+    [InlineData("FileSystem.Kill f", "", "Private " + OwnFunction)]
+    [InlineData("FileSystem.Kill f", "", "")]
+    [InlineData("FileSystem.Kill f", "", "Public Type FileSystem\na As Long\nEnd Type")]
+    [InlineData("FileSystem.Kill f", "", "", "FileSystem")]
+    [InlineData("VBA.FileSystem.Kill f", OwnFunction, "")]
+    [InlineData("VBA.FileSystem.Kill f", "", "Public " + OwnFunction)]
+    public Task Otherwise_the_librarys_module_is_meant(string statement, string here, string elsewhere, string className = "Disk") => OnTheDisk(async folder =>
+    {
+        await RunModulesAndClasses($"Go\nSub Go()\nDim f\nf = \"{folder}\\a.txt\"\n{statement}\nEnd Sub\n{string.Format(here, "FileSystem")}", [("Module2", string.Format(elsewhere, "FileSystem"))], [(className, Disk)]);
+
+        debug.Should().BeEmpty();
+    }, folder => File.Exists(Path.Join(folder, "a.txt")).Should().BeFalse());
+
+    // What can't be asked for a Kill doesn't make way for the library's either. Most of these don't compile in VB6, and the last is error 438 (measured).
+    [Theory]
+    [InlineData("Function FileSystem() As Long\nEnd Function", "", "Module2")]
+    [InlineData("Sub FileSystem()\nEnd Sub", "", "Module2")]
+    [InlineData("Property Let FileSystem(x)\nEnd Property", "", "Module2")]
+    [InlineData("Const FileSystem = 5", "", "Module2")]
+    [InlineData("", "Public FileSystem As Long", "Module2")]
+    [InlineData("", "Public Enum FileSystem\nfsA = 1\nEnd Enum", "Module2")]
+    [InlineData("", "Public Sub Other()\nEnd Sub", "FileSystem")]
+    [InlineData("Function FileSystem() As Object\nSet FileSystem = New Bare\nEnd Function", "", "Module2")]
+    public Task Where_it_has_no_Kill_the_file_stays(string here, string elsewhere, string module) => OnTheDisk(async folder =>
+    {
+        var declared = here.StartsWith("Const") ? here + "\n" : "";
+
+        await FluentActions.Awaiting(() => RunModulesAndClasses($"{declared}Go\nSub Go()\nFileSystem.Kill \"{folder}\\a.txt\"\nEnd Sub\n{(declared.Length > 0 ? "" : here)}", [(module, elsewhere)], [("Bare", "Public n As Long")]))
+            .Should().ThrowAsync<Exception>();
+    });
+
     [Theory]
     [InlineData("VBA.Load {0}", "Method or data member not found")]
     [InlineData("VBA.Unload {0}", "Method or data member not found")]

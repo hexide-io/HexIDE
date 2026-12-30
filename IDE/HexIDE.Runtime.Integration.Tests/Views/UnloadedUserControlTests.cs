@@ -53,6 +53,23 @@ public class UnloadedUserControlTests
         printed.Should().StartWith("Initialize");
     }
 
+    // VB6 runs the form with the new name at once: "a-control-vb6-cannot-load-renders-as-an-empty-box.md" (#9259).
+    [AvaloniaTheory]
+    [InlineData("Shop", "Gauge"), InlineData("P", "Knob")]
+    public async Task A_UserControl_renamed_since_its_form_was_read_runs(string projectName, string name)
+    {
+        var project = await LoadProject(insidePictureBox: false, validControl: true);
+        var module = project.Modules.Single();
+        project.Name = projectName;
+        module.FormPart!.Components[0].SetProperty(VBProperties.NameProperty, name);
+        module.Name = name;
+
+        var (printed, refusal) = Run(project);
+
+        refusal.Should().BeNull();
+        printed.Should().Equal("Initialize", name);
+    }
+
     // A loaded .ctl must still run on an MDI child, beside #7494's own MDI exclusion of the placeholder.
     [AvaloniaFact]
     public async Task A_loaded_UserControl_runs_on_an_MDI_child()

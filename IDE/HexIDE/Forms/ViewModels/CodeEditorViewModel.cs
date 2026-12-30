@@ -1123,7 +1123,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         AutoDispose(formElement.ObservePropertyChanged(x => x.Name)
             .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); }));
         AutoDispose(formElement.Owner.ObservePropertyChanged(x => x.Name)
-            .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); }));
+            .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); RefreshModelModified(); }));
         // The whole file, not the code section (#273 task 3.2). One line number now means the same
         // thing to the editor, a language server, the interpreter and the debugger.
         bufferPrefix = Format.CodePrefix(formElement);
@@ -1167,7 +1167,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         AutoDispose(moduleElement.ObservePropertyChanged(x => x.Name)
             .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); }));
         AutoDispose(moduleElement.Owner.ObservePropertyChanged(x => x.Name)
-            .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); }));
+            .Subscribe(_ => { Title = ComputeTitle(); ReconcileWireName(); RefreshModelModified(); }));
         // As above. For a .ctl/.pag the prefix comes from the FormPart's designer half, and the body is
         // the MODULE's code -- which is the pairing the save path writes for those kinds too.
         bufferPrefix = Format.CodePrefix(moduleElement);

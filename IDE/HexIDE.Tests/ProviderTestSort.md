@@ -146,6 +146,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/OuterLineFormSaveTests.cs` | split |
 | `Projects/OwnFileLinkSaveTests.cs` | split |
 | `Projects/PackagedProjectFileTests.cs` | split |
+| `Projects/PlacedControlRenameTests.cs` | split |
 | `Projects/PostLoadMemberExistsTests.cs` | split |
 | `Projects/ProgramPlaceTests.cs` | split |
 | `Projects/ProjectFileChangedOutsideTests.WhileClosed.cs` | split |

@@ -39,7 +39,7 @@ public partial class ProjectService
         }
         else if (CanBeNamed(module, nameInFile))
         {
-            GiveName(module, nameInFile);
+            RenamedByFile(module, () => GiveName(module, nameInFile));
         }
         else
         {
@@ -56,6 +56,29 @@ public partial class ProjectService
         TakeProjectFileThatAgrees(module.Owner);
         renamedByFiles.Add(module.Owner);
     }
+
+    // The forms and UserControls that nobody has touched since a UserControl on them took the name its file has, as they are with that name.
+    private readonly ConditionalWeakTable<object, string> untouchedButForNames = new();
+
+    /// <summary>
+    /// A form's file names the UserControls on it, so the form counts as unsaved once one of them has another name (#9259). Where that name
+    /// comes from the control's file, a checkout has usually changed the form's file as well, and there's nothing of anybody's to ask about
+    /// before that is read. So those that had nothing unsaved are remembered.
+    /// </summary>
+    private void RenamedByFile(ModuleDefinition module, Action rename)
+    {
+        List<object> untouched = module.Kind != ModuleKind.UserControl ? []
+            : [.. module.Owner.Forms.Cast<object>().Concat(module.Owner.Modules)
+                .Where(member => !ReferenceEquals(member, module) && (!MemberDirty(member) || IsUntouchedButForNames(member)))];
+        rename();
+        foreach (var member in untouched)
+            if (MemberDirty(member))
+                untouchedButForNames.AddOrUpdate(member, StateOf(member));
+        headerRefresher.TellWhatHolds(module);
+    }
+
+    /// <inheritdoc/>
+    public bool IsUntouchedButForNames(object member) => untouchedButForNames.TryGetValue(member, out var state) && state == StateOf(member);
 
     private void CountAsUnsaved(ModuleDefinition module)
     {
@@ -101,8 +124,11 @@ public partial class ProjectService
             await RefreshViews(free, () =>
             {
                 var name = NameInFileOf(free);
-                ModuleRename.Apply(free, name, eventBus);
-                GiveName(free, name);
+                RenamedByFile(free, () =>
+                {
+                    ModuleRename.Apply(free, name, eventBus);
+                    GiveName(free, name);
+                });
                 return Task.FromResult(true);
             });
             namesNotTaken.Remove(free);

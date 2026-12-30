@@ -79,3 +79,31 @@ All but the first two rows are compile errors.
 
 **HexIDE** has all of this since #8845, but for these: a wrong type is "Argument not optional" or "Wrong number of arguments" there, `DeleteSetting "a", , "k"` is refused, and named arguments,
 `Kill PathName:=f`, are too (#7723). `x = SaveSetting(…)`, which VB6 doesn't build, saves the setting.
+
+## A name of your own in front of a member of VBA's modules: `FileSystem.Kill`, `Math.Randomize` (2026-12-30, `/make`, native and p-code, SP6)
+
+**The question.** `FileSystem.Kill f` deletes a file, with the name of VBA's module in front. What does it do in a program that has a `FileSystem` of its own, such as a Function that returns an object with a `Kill`?
+
+**The probe:** VB6 SP6 (6.00.9782), 62 small programs, 223 rows, native and p-code alike. A class `Disk` had `Kill`, `MkDir`, `GetAttr`, `Beep`, `Randomize`, `Sqr`, `UCase`, `Year` and `Environ`, each writing down that it ran. Each program had one thing called `FileSystem`, `Math`, `Interaction`, `Strings` or `DateTime`. A row wrote a file, ran one statement, and looked whether the file was still there.
+
+| What the program calls `FileSystem` | `FileSystem.Kill f` |
+|---|---|
+| nothing | the library's: the file is gone |
+| a Function or Property Get `As Disk`, in the same module or another one; one `As Object`; one with an Optional argument | **the class's: the file stays** |
+| a Public variable, in the same module or another one; a Private one of the same module; a local variable; a parameter | the class's |
+| a standard module or a form with a `Public Sub Kill` | that one's |
+| a Private Function in another module | the library's |
+| **a class, or a `Type`** | **the library's** |
+| a class, and a Public variable of the same name | the variable's |
+| a module without a `Kill`; a Function whose class has none; an `Enum` | doesn't compile: "Method or data member not found" |
+| a Function `As Object`, whose class has none | error 438, and the file stays |
+| a Function `As Long`, a variable `As Long`, a `Const` | doesn't compile: "Invalid qualifier" |
+| a Sub | doesn't compile: "Expected Function or variable" |
+
+- **`VBA.FileSystem.Kill f` is the library's in every one of them.**
+- `Call FileSystem.Kill(f)`, `FileSystem.MkDir p` and `x = FileSystem.GetAttr(f)` did as `Kill` did in each kind. `With FileSystem` compiles where the name is an object, and gives its member.
+- **`Math.Randomize`, `Math.Randomize 5`, `Math.Sqr(4)`, `Interaction.Beep`, `Interaction.Environ(…)`, `Strings.UCase(…)` and `DateTime.Year(…)`** did the same with nothing of the name, a Function here and elsewhere, a Property Get, a variable, a class and a module. A form and a module without the member were asked of Interaction, Strings and DateTime.
+
+**The rule that fits all of them:** any name of the program's that can be seen at the statement hides VBA's module, except the name of a type. Having no such member doesn't bring the library's back. (discriminating: the module without a `Kill`, which doesn't compile; rules out that VB6 looks for the member in one after the other)
+
+**HexIDE** on main at `b85f8368a` runs the library's `Kill` and `MkDir` with a Function of that name in the program, and the file is gone.

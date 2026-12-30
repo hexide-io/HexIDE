@@ -165,6 +165,12 @@ public interface IProjectService
     bool HasUnsavedChanges(ModuleDefinition module);
 
     /// <summary>
+    /// Whether all that's unsaved in a form or module is the name that a UserControl on it took from its own file (#9259). Nobody has
+    /// changed anything there, so its file is read again without a question when that has changed too.
+    /// </summary>
+    bool IsUntouchedButForNames(object member);
+
+    /// <summary>
     /// Whether a save has asked about this form or module, Reload was the answer, and the reload is still to come or under way.
     /// The file watcher then neither asks about it nor reloads it (#8538).
     /// </summary>

@@ -104,7 +104,7 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
 
         // Designer modules hold only the code body; compare complete renders as for a not-open form.
         if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
-            return projectService.HasUnsavedChanges(module)
+            return projectService.HasUnsavedChanges(module) && !projectService.IsUntouchedButForNames(module)
                 ? ReloadDecision.Conflict
                 : ReloadDecision.CleanReload;
 
@@ -147,7 +147,7 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
         var codeDirty = t.CodeEditor is not null
             && !string.Equals(t.CodeEditor.BufferBody, t.Form!.Code, StringComparison.Ordinal);
         var designerDirty = LayoutAheadOfModel(t.Designer);
-        return (codeDirty || designerDirty || projectService.HasUnsavedChanges(t.Form!))
+        return (codeDirty || designerDirty || projectService.HasUnsavedChanges(t.Form!) && !projectService.IsUntouchedButForNames(t.Form!))
             ? ReloadDecision.Conflict
             : ReloadDecision.CleanReload;
     }

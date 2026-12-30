@@ -3421,7 +3421,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (IsLibraryName(name)) { target = new QualifierTarget(QualifierKind.Library, null, null, name); return true; }
         // An in-box enum or constant module used as the leading qualifier: `DragConstants.vbCancel`.
         // Measured: the container selects on its own, and `DragConstants.vbYes` is refused.
-        if (VB6InBoxLibraries.IsContainer(name))
+        if (VB6InBoxLibraries.IsContainer(name) && !IsProgramsOwn(name, from))
         { target = new QualifierTarget(QualifierKind.InBoxContainer, null, null, name); return true; }
         // A control library the project references, and its enums (#1082): `MSComctlLib.ccOrientationVertical` and
         // `ScrollingConstants.ccScrollingStandard`, measured. After the four in-box libraries, as an Object= reference comes
@@ -3436,6 +3436,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         target = default;
         return false;
     }
+
+    /// <summary>Whether the program has something of that name where <paramref name="from"/> can see it: it goes before what the library calls so, as with <c>Function FileSystem() As Disk</c>
+    /// and <c>FileSystem.Kill f</c>, also where it can't be asked for a member. Only the name of a class or a Type doesn't (measured, #8845). Variables are the caller's to look for.</summary>
+    internal bool IsProgramsOwn(string name, ModuleInfo from) =>
+        Modules.TryGet(name, out var module) && module.Kind != InterpreterModuleKind.Class || TryResolveProcedure(name, from, out _, out _) || TryResolveProperty(name, from, out _, out _);
 
     private QualifierTarget? ControlLibraryQualifier(string name)
     {

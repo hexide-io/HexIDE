@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IO;
 using HexIDE.Localization;
+using HexIDE.Runtime.Serialization;
 using Serilog;
 
 namespace HexIDE.Recovery;
@@ -578,8 +579,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
             if (starts && place!.Member is FormDefinition now)
                 project.StartupForm = now;
         }
-        // The ones it holds go first, since one of them can still have the name of one to add.
-        foreach (var place in places.OrderBy(place => place.Member is null))
+        // The ones it holds go first, since one of them can still have the name of one to add. A UserControl goes before the forms that can
+        // hold it under a new name.
+        foreach (var place in places.OrderBy(place => place.Member is null).ThenBy(place => place.Document.Kind != nameof(ModuleKind.UserControl)))
         {
             if (!await PutAsync(place))
                 unplaced.Add(place.FileName);
@@ -747,13 +749,21 @@ public sealed class RecoveryOffers : IRecoveryOffers
         public static Backed Of(UnsavedDocument document) => new(document.Kind, document.Name, document.Path);
     }
 
-    // The backup's documents, each with the place its file has now.
-    private static List<UnsavedDocument> DocumentsNow(ProjectDefinition project, UnsavedProject backup) =>
-        backup.Documents.Select(document => document with
+    // The backup's documents, each with the place its file has now, and with the project's own controls under the name the project has. A
+    // restore gives back no setting of a saved project, so a new name that wasn't saved is gone with the crash (#9259).
+    private static List<UnsavedDocument> DocumentsNow(ProjectDefinition project, UnsavedProject backup)
+    {
+        var controls = project.Modules.Where(module => module.Kind == ModuleKind.UserControl).Select(module => module.Name)
+            .Concat(backup.Documents.Where(document => document.Kind == nameof(ModuleKind.UserControl)).Select(document => document.Name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return backup.Documents.Select(document => document with
         {
             Path = PlaceNow(document.Path, backup.Path, project),
             ListedAs = PlaceNow(document.ListedAs, backup.Path, project),
+            Content = document.Content is { } content && document.Kind is "Form" or nameof(ModuleKind.UserControl) or nameof(ModuleKind.PropertyPage)
+                ? content with { Text = PreservedControlText.OfProject(content.Text, backup.Name, project.Name, controls) } : document.Content,
         }).ToList();
+    }
 
     /// <summary>
     /// Which of <paramref name="project"/>'s documents each backed-up one is, in their order, with null for one it doesn't hold.

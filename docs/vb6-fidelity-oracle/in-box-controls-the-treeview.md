@@ -236,6 +236,76 @@ sorted to:
 | `Image = 1` with the bound ImageList emptied | **35613** |
 | `Set ImageList = Nothing` | every node's **Image, SelectedImage and ExpandedImage become 0** |
 
+### Pictures at the nodes: which one, where, and what `Image` takes (2026-12-30, #9285, `/make`, native and p-code, SP6)
+
+**The question.** The rows above have an ImageList bound and a few values. Where does the picture stand, with a list of any size? Which of a node's three is seen? And what do `Image`, `SelectedImage`, `ExpandedImage` and `Nodes.Add` take?
+
+**The probes,** VB6 SP6 (6.00.9782) on a Windows 10 guest at 96 dpi, native and p-code alike:
+- **94 trees,** each on a form of its own, shown, with five nodes on three levels. The pictures were squares of one colour, red for `Image`, green for `SelectedImage`, blue for `ExpandedImage`. The program copied its tree's window and looked for the colours, and asked the control for each label's rectangle.
+- **429 rows of values.** 22 of them ran once more in a program of their own: unloading the form after such an `Add` ended VB6's own program, so the row behind it was lost.
+- **207 rows of `HitTest` and clicks,** the clicks posted to the window every 7 pixels along a row.
+
+**Where they stand,** in pixels from the tree's inside, with a list of W × H:
+
+| | |
+|---|---|
+| a row | 16 high, or the ImageList's height when that's more, one more when it's odd: 13 to 16 give 16, 17 gives 18, 20 gives 20, 32 gives 32, 48 gives 48 |
+| a root | at 0. **With `LineStyle` 1 and lines in the `Style`, 4 to 7, one step in** |
+| the next level | one step further. A step is the `Indentation`, at least 15, and with a list at least W + 3: 19, 35, 51 |
+| `Checkboxes` | 16 for the box, then the picture |
+| the picture | its own size, in the middle of the row's height, rounded down: 10 stands at 3, 13 and 14 at 1, 15 at 0 |
+| the label | W + 3 from the picture's left edge |
+
+- **`Style` 0, 2, 4 and 6 have no pictures and keep no room for them.** (discriminating: `Style` 4 with a list, whose labels stand at 0 and 38; rules out that the room comes with the list)
+- With a list bound, a node without a picture keeps the room. So does one with `Image` 0.
+- In Arial 14 the row is 24 and the picture stands at 4. In MS Sans Serif 18 it's 32 and 8.
+- Bound before the nodes were added or after them, the tree looks the same. Taken away, or emptied while bound, it's drawn as without a list.
+
+**Which one is seen,** in all combinations of the three with `Selected`, `Expanded` and the focus:
+
+1. `SelectedImage`, when the node is selected and has one, also while another control has the focus.
+2. Else `ExpandedImage`, when the node is `Expanded` and has one. A node without children can be `Expanded` too, and shows it.
+3. Else `Image`.
+
+A selected node's picture keeps its colours, and so does a disabled tree's.
+
+**What `Image`, `SelectedImage` and `ExpandedImage` take,** and `Nodes.Add`'s last two arguments:
+
+| | |
+|---|---|
+| 1 to the count, "k1" | taken, and read back with its type: Integer 1, Long 2, Byte 1, String "k1" |
+| 2.5, 1.5, 0.6 | taken as they are: Double 2.5 |
+| 0, Empty, False, 0.4 | none, also without a list |
+| one more than there are, -1, True | 35600, "Index out of bounds" |
+| "K1" where the key is "k1", "2", `CVErr(5)` | 35601, "Element not found" |
+| "", Null, Nothing, an object, an array, 1E+10 | 35603, "Invalid key" |
+| all others, without a list | 35613, "ImageList must be initialized before it can be used" |
+
+- After an error the node keeps the one it had, and `Nodes.Add` has added nothing.
+- `Nodes.Add` with more than one thing wrong: a relationship of 9 (380), a relative that isn't there (35601) and a key that's taken (35602) come before the picture.
+- **They read Empty until a list is bound. Then every node's three read Integer 0,** and a node added later without one reads Empty.
+
+**`ImageList =`**
+
+| | the tree's list afterwards | the nodes' three |
+|---|---|---|
+| the first, with `Set` and without; `ImageList1.Object` | it | 0 |
+| the same again; `TreeView1.ImageList = TreeView1.ImageList` | it | as they were |
+| another; Nothing | that | 0 |
+| **one without a picture in it:** 35613 | the old one | as they were |
+| a TextBox, a Collection, the TreeView: 35610, "Invalid object" | **none** | as they were |
+| Null, Empty: 424 | the old one | as they were |
+
+- **The list may change while it's bound,** as the first probe found: `Remove`, `Clear` and `Add` in front raise nothing, and the nodes' numbers and keys stay as written. What's drawn afterwards isn't right: after `ListImages.Add 1, , magenta` a node with `Image` 1 was blue, and one with 2 magenta. After `ListImages.Remove 3` a node with 3 was red.
+- `ImageHeight =` is 35611, as for any list with pictures.
+
+**Clicks and `HitTest`**
+- `HitTest` finds a node on its picture and its label, without a gap between them, on the row's whole height, and nowhere else: 0 to 62 for a root with a picture of 32 and a label of 27.
+- A click there selects it. Right of the label nothing happens.
+- **The button takes clicks on its whole step:** at 3, 10, 17, 24 and 31 for a child that starts at 38, whose button is 8 wide.
+
+**HexIDE** on main at `b85f8368a` can't bind a list, and starts every tree one step in, whatever `LineStyle` is.
+
 ### HitTest
 
 - **HitTest takes twips in the TreeView.** (150, 100) found the first node.

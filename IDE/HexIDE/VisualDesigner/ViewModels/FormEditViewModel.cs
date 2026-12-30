@@ -806,7 +806,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         AutoDispose(formElement.ObservePropertyChanged(x => x.Name)
             .Subscribe(_ => Title = ComputeTitle()));
         AutoDispose(formElement.Owner.ObservePropertyChanged(x => x.Name)
-            .Subscribe(_ => Title = ComputeTitle()));
+            .Subscribe(_ => { Title = ComputeTitle(); RefreshModified(); }));
         Populate(formElement.Components);
 
         SelectedComponent = Form;

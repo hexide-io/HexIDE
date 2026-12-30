@@ -192,3 +192,39 @@ A UserControl placed on a form answers as the class does too, through `As Object
 | `v = e.FO(1)` | `in FO`; 91 | `in FO`; no error, 9 | `in FO`; 438 |
 
 A `Let` through an index runs a `Property Get` twice before it's refused. That one has a `Let` of its own, which has no room for the index.
+
+## An object handed over ByRef to a call that ends in an error (2026-12-30, #9286, `/make`, native and p-code, SP6)
+
+**The question.** A procedure takes an object ByRef, sets it to another one, and then ends in an error. Which one does the caller's variable hold? It came up in 480 random calls compared with VB6, of which three showed it.
+
+**The probe:** 466 rows, VB6 SP6 (6.00.9782), native and p-code alike. A class's Subs and Functions set their parameter to something new and then ran `Err.Raise 5`, divided by 0, or did neither. They were called through a variable of the class, through an `Object` variable, in a `With` on one, and by `CallByName`. The caller had `On Error Resume Next`.
+
+**After the error, by the parameter's type,** the variable being of the same type:
+
+| Parameter | called early-bound | late-bound, `With`, `CallByName`, a Function's value |
+|---|---|---|
+| a class, `Collection` | the new object | **the old one** |
+| `Object`, `Variant` | the new one | the new one |
+| Integer, Long, Byte, Double, Currency, Date, Boolean, String | the new value | the new value |
+| `Long()` | the new element | the new element |
+
+**And where the variable's type is another one:**
+
+| Variable | Parameter | early-bound | late-bound, `CallByName` |
+|---|---|---|---|
+| `As K` | `As K` | the new one | **the old** |
+| `As K` | `As Object`, `As Variant` | **the old** | **the old** |
+| `As Object` | `As K` | **the old** | the new one |
+| `As Object` | `As Object`, `As Variant` | the new one | the new one |
+| a Variant with an object | `As Variant` | the new one | the new one |
+| a Variant with an object | `As K`, `As Object` | doesn't compile | error 13 |
+
+**The rule that fits all of them:** where the variable can't be handed over as it is, VB6 hands over a copy and writes it back when the call has ended without an error. A class variable never goes late-bound as it is, and an `Object` variable always does. (discriminating: `As Object` to `As K`, which is written back late-bound and not early-bound; rules out that late-bound calls as such lose the change)
+
+- **With no error every variable has the new object,** in all rows but the Variant's.
+- An error that the procedure handles itself isn't one: the new object comes back.
+- The variable was a local, a module's, a Type's field and an array's element, with an object and with Nothing in it, all alike.
+- In one call with three arguments each goes its own way: after the error the object was the old one, and the Long and the Variant had their new values.
+- A Property Get with a ByRef argument does what a Function does.
+
+**HexIDE** on main at `b85f8368a` has 415 of the 466. It has the early-bound half; late-bound the new object always stays (#9286). The Variant's error 13 is #8370.

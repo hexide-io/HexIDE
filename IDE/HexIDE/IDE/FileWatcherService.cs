@@ -841,7 +841,8 @@ public sealed class FileWatcherService : IFileWatcherService
         var found = unfinished ?? new Unfinished([], []);
         unfinished = null;
         found.Conflicts.AddRange(conflicts);
-        foreach (var owner in owners)
+        // UserControls first: a form's file calls the ones on it by the names that their own files have by now (#9259).
+        foreach (var owner in owners.OrderBy(path => !LocateTargets(path).Any(target => target.Module is { Kind: ModuleKind.UserControl })).ToList())
         {
             if (disposed)
                 return;

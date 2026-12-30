@@ -77,6 +77,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> UserControlExpansionBlockedOnRereadProperty =
         new("(UserControlExpansionBlockedOnReread)", "The definition's own controls exceed the budget for its existing placements.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<IReadOnlyDictionary<string, ModuleDefinition>?> ProjectControlsAtReadProperty =
+        new("(ProjectControlsAtRead)", "The project's UserControls by the type names the form's carried text calls them.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<int> CarriedRuntimeControlCountProperty =
         new("(CarriedRuntimeControlCount)", "The number of carried children that create controls at run time.", PropertyCategory.Internal);
 
@@ -1556,6 +1559,8 @@ public class FormDeserializer
         if (expandedCopyBlocked)
             components[0].SetProperty(UserControlExpansionBlockedOnRereadProperty, true);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
+        if (PlacedControlNames.AtRead(owner, extraComponents, componentsByTypeNames.ContainsKey) is { } projectControls)
+            components[0].SetProperty(ProjectControlsAtReadProperty, projectControls);
         if (rootComponent.Type == "VB.MDIForm")
         {
             var renderHeader = FilterMdiHeader(designerText, frxBlobs, rootComponent.Name, LogMissingRecord);
