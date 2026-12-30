@@ -646,6 +646,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Δεν είναι δυνατή η εφαρμογή μετονομασίας στο {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Δεν είναι δυνατή η μετονομασία του {0}: η έκδοση είναι παλιά. Δοκιμάστε ξανά.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Δεν είναι δυνατή η μετονομασία του {0}: υπάρχουν μη αποθηκευμένες αλλαγές. Αποθηκεύστε και δοκιμάστε ξανά.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "Δεν υπάρχει ανοιχτό παράθυρο για το {0}, οπότε ο διακομιστής γλώσσας μπορεί να το διάβασε με άλλη κωδικοποίηση. Ανοίξτε το και δοκιμάστε ξανά.",
     "Str.CodeEditor.Msg.RenamedInModules": "Μετονομάστηκε σε {0} λειτουργικές μονάδες",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Δεν μπορεί να οριστεί σημείο διακοπής σε αυτή τη γραμμή",
     "Str.CodeEditor.Msg.NoWatchExpression": "Δεν έχει επιλεγεί παράσταση παρακολούθησης",

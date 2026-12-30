@@ -643,6 +643,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Non se pode aplicar o cambio de nome a {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Non se pode cambiar o nome de {0}: a versión está desactualizada. Ténteo de novo.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Non se pode cambiar o nome de {0}: hai cambios sen gardar. Garde e ténteo de novo.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} non ten ningunha xanela aberta, polo que o servidor de linguaxe pode telo lido noutra codificación. Ábrao e ténteo de novo.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nome cambiado en {0} módulos",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Non se pode establecer un punto de interrupción nesta liña",
     "Str.CodeEditor.Msg.NoWatchExpression": "Non se seleccionou ningunha expresión para inspeccionar",

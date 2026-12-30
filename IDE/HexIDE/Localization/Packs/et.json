@@ -604,6 +604,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Ümbernimetamist ei saa rakendada dokumendile {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Dokumenti {0} ei saa ümber nimetada: versioon on aegunud. Proovige uuesti.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Dokumenti {0} ei saa ümber nimetada: on salvestamata muudatusi. Salvestage ja proovige uuesti.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "Dokumendil {0} pole avatud akent, seega võis keeleserver selle lugeda teises kodeeringus. Avage see ja proovige uuesti.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nimi muudetud {0} moodulis",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Sellele reale ei saa seada katkestuspunkti",
     "Str.CodeEditor.Msg.NoWatchExpression": "Jälgitavat avaldist pole valitud",

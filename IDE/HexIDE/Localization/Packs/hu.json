@@ -638,6 +638,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Az átnevezés nem alkalmazható erre: {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} nem nevezhető át: a verzió elavult. Próbálja újra.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} nem nevezhető át: mentetlen módosítások vannak. Mentse őket, és próbálja újra.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "A(z) {0} nincs ablakban megnyitva, ezért a nyelvi kiszolgáló más kódolással olvashatta be. Nyissa meg, és próbálja újra.",
     "Str.CodeEditor.Msg.RenamedInModules": "Átnevezve {0} modulban",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Ebben a sorban nem helyezhető el töréspont",
     "Str.CodeEditor.Msg.NoWatchExpression": "Nincs kijelölve figyelendő kifejezés",

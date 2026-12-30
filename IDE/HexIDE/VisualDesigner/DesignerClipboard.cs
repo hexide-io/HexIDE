@@ -59,6 +59,14 @@ internal static class DesignerClipboard
     public static bool IsFromProject(ProjectDefinition project) =>
         _sourceProject is not null && _sourceProject.TryGetTarget(out var source) && ReferenceEquals(source, project);
 
+    /// <summary>
+    /// Why <paramref name="control"/> can't be copied, or null where it can: a save would lose one of its texts, which the reader of its form has
+    /// noted (#6731). A form it's pasted into couldn't be saved any more, for a control that nobody may think of.
+    /// </summary>
+    internal static string? WhyNotCopied(ComponentInstance control) =>
+        control.GetAllSetProperties().FirstOrDefault(property => property.Key.Name == "(LostText)").Value is not string text ? null
+            : $"{control.GetPropertyOrDefault(VBProperties.NameProperty)} can't be copied: HexIDE can't read its {text} from the .frx file yet (#6731).";
+
     public static void Set(IEnumerable<ComponentInstanceViewModel> components, bool isCut = false)
     {
         var selection = components.ToList();
@@ -87,7 +95,7 @@ internal static class DesignerClipboard
     {
         var children = new List<ClipboardEntry>();
         foreach (var child in vm.Instance.ContainedControls)
-            if (vm.Owner.TryGetViewModel(child, out var childVm))
+            if (WhyNotCopied(child) is null && vm.Owner.TryGetViewModel(child, out var childVm))
                 children.Add(Capture(childVm));
 
         var instance = vm.Instance;

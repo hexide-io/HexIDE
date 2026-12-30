@@ -71,6 +71,27 @@ public class ReadOnlyBannerIntegrationTests : WindowTestFixture
             localization);
     }
 
+    // Only a form that couldn't be written out as it had been read has words of its own, which its save gives too (#6731).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Designer_ForAFormThatCantBeWritten_TheBannerSaysWhy(bool hasWords)
+    {
+        const string why = "Saving this form would lose the text of Strip1's Tab1.Caption.";
+        var form = MakeForm(faithful: hasWords);
+        if (hasWords)
+            form.MarkCouldNotBeWritten(why);
+        using var designer = new HexIDE.VisualDesigner.FormEditViewModel(null!, new EventBus(), Substitute.For<IProjectService>(),
+            Substitute.For<IEditorService>(), Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(),
+            Substitute.For<ILocalizationService>()).Initialize(form);
+        var view = Render(new HexIDE.VisualDesigner.FormEditView { DataContext = designer });
+
+        var text = view.FindControl<TextBlock>("WhyReadOnlyText")!;
+        text.IsVisible.Should().Be(hasWords);
+        text.Text.Should().Be(hasWords ? why : null);
+        ((Border)text.GetVisualParent()!.GetVisualParent()!).IsVisible.Should().BeTrue();
+    }
+
     private static T Render<T>(T view, int w = 900, int h = 700) where T : Control
     {
         view.Measure(new Size(w, h));

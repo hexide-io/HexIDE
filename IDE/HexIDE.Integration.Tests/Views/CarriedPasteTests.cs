@@ -142,6 +142,48 @@ public class CarriedPasteTests
         return (vm, form);
     }
 
+    // It would have gone into the other form as a control that HexIDE can't write, and that form couldn't be saved any more (#6731).
+    [AvaloniaTheory]
+    [InlineData("VB.Form")]
+    [InlineData("VB.MDIForm")]
+    public void A_control_whose_text_a_save_would_lose_isnt_copied_and_the_others_are(string root)
+    {
+        const string strip = "Begin MSComctlLib.TabStrip {0}\r\nLeft = 0\r\nTop = 0\r\nHeight = 495\r\nWidth = 1215\r\n"
+            + "BeginProperty Tabs {{1EFB6598-857C-11D1-B16A-00C0F0283628}}\r\nNumTabs = 1\r\n"
+            + "BeginProperty Tab1 {{1EFB659A-857C-11D1-B16A-00C0F0283628}}\r\nCaption = $\"Form1.frx\":0000\r\nImageVarType = 2\r\n"
+            + "EndProperty\r\nEndProperty\r\nEnd\r\n";
+        var events = new EventBus();
+        List<string> said = [];
+        using var _ = events.Subscribe<DesignerPlacementRefusedEvent>(e => said.Add(e.Message));
+        var (from, source) = Open($"VERSION 5.00\r\nBegin {root} Form1\r\nBegin VB.PictureBox Picture1\r\nAlign = 1\r\nHeight = 900\r\nWidth = 3000\r\n"
+            + string.Format(strip, "Inner") + "Begin VB.CommandButton Command1\r\nHeight = 495\r\nWidth = 1215\r\nEnd\r\nEnd\r\n"
+            + (root == "VB.Form" ? string.Format(strip, "Outer") : "") + "End\r\nAttribute VB_Name = \"Form1\"\r\n", [6, 0, 0, 0, .. "ab\r\ncd"u8], events: events);
+        source.CanSaveFaithfully.Should().Be(root == "VB.MDIForm");
+        var (to, form) = Open(Form2());
+        string Refused(string name) => $"{name} can't be copied: HexIDE can't read its Tab1.Caption from the .frx file yet (#6731).";
+        DesignerClipboard.Clear();
+
+        Select(from, "Inner");
+        from.CopySelectedControls();
+        said.Should().Equal(Refused("Inner"));
+        to.PasteControls();
+        to.AllComponents.Should().ContainSingle("nothing was copied");
+
+        said.Clear();
+        from.SetSelectedComponents([.. from.AllComponents.Where(c => c != from.Form)]);
+        from.CutSelectedControls();
+        from.AllComponents.Should().HaveCount(root == "VB.Form" ? 5 : 4, "what isn't copied would be gone");
+        from.CopySelectedControls();
+        var refused = root == "VB.Form" ? Refused("Inner") + " " + Refused("Outer") : Refused("Inner");
+        said.Should().Equal(refused, refused);
+
+        to.PasteControls();
+        to.AllComponents.Skip(1).Select(c => c.Name).Should().Equal("Picture1", "Command1");
+        form.CanSaveFaithfully.Should().BeTrue();
+        var (text, _) = Save(to, form, "Form2.frm");
+        text.Should().Contain("Begin VB.CommandButton Command1").And.NotContain("TabStrip").And.NotContain(".frx");
+    }
+
     private sealed class ProjectGroup
     {
         public ProjectDefinition A { get; } = new(VBProjectType.EXE, "ProjectA");

@@ -1387,6 +1387,10 @@ public class FormDeserializer
                 if (knownImages && imageProperties.GetValueOrDefault("NumListImages") is int count && pictures.Count == count)
                     instance.SetProperty(Components.InBox.ImageListComponentClass.PicturesProperty, pictures);
             }
+            LostTexts.Loaded(instance, serializedComponent);
+            // An MDI form's designer half is written back as it was read (#5313), so nothing of it is lost.
+            if (rootType != "VB.MDIForm" && LostTexts.WhyNotWritten(instance) is { } lost)
+                form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnimplementedControlPersistence, lost);
 
             if (componentClass is Components.InBox.SSTabComponentClass)
             {

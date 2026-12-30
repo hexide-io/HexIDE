@@ -391,6 +391,9 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
     public string? ReadOnlyReason => formDefinition?.UnfaithfulSaveReason;
 
+    /// <summary>What kept it from being written out as it had been read, in the words the save's refusal gives. The banner shows them.</summary>
+    public string? WhyReadOnly => formDefinition?.CouldNotBeWritten;
+
     /// <summary>
     /// Whether it is read-only because the add-in that read it can't write it back, which the banner has its own words for:
     /// its type has nothing that writes, or its format refused it.
@@ -447,6 +450,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             {
                 OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
                 OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
+                OnPropertyChanged(new PropertyChangedEventArgs(nameof(WhyReadOnly)));
                 OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadByAddin)));
             }
         }));
@@ -838,6 +842,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         // watches, so the banner and the disabled surface would keep the old answer until the tab was reopened.
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(WhyReadOnly)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadByAddin)));
         // As the code window's reload does: clean after a reload from disk, edited after a crash recovery restore (#499).
         RefreshModified();
@@ -1774,15 +1779,27 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     {
         var targets = SelectedComponents.Count > 0 ? SelectedComponents : (selectedComponent != null ? [selectedComponent] : (IReadOnlyList<ComponentInstanceViewModel>)[]);
         var toCopy = targets.Where(c => c != Form).ToList();
+        RefuseCopies(toCopy);
+        toCopy.RemoveAll(c => DesignerClipboard.WhyNotCopied(c.Instance) is not null);
         if (toCopy.Count == 0) return;
         DesignerClipboard.Set(toCopy);
+    }
+
+    // The others that are selected are copied, and so is a container without it (#6731).
+    private bool RefuseCopies(IEnumerable<ComponentInstanceViewModel> selection)
+    {
+        var refused = WithContents(selection).Select(c => DesignerClipboard.WhyNotCopied(c.Instance)).OfType<string>().ToList();
+        if (refused.Count > 0)
+            eventBus.Publish(new DesignerPlacementRefusedEvent(string.Join(" ", refused)));
+        return refused.Count > 0;
     }
 
     public void CutSelectedControls()
     {
         var targets = SelectedComponents.Count > 0 ? SelectedComponents : (selectedComponent != null ? [selectedComponent] : (IReadOnlyList<ComponentInstanceViewModel>)[]);
         var toDelete = WithContents(targets.Where(c => c != Form));
-        if (toDelete.Count == 0) return;
+        // What isn't copied would be gone, so nothing is cut.
+        if (toDelete.Count == 0 || RefuseCopies(toDelete)) return;
         var entries = toDelete.Select(c => (c, Components.IndexOf(c), AllComponents.IndexOf(c))).ToList();
         DesignerClipboard.Set(toDelete, isCut: true);
         foreach (var c in toDelete)

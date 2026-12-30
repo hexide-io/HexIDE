@@ -680,6 +680,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Nie można zastosować zmiany nazwy do {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nie można zmienić nazwy {0}: wersja jest nieaktualna. Spróbuj ponownie.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nie można zmienić nazwy {0}: istnieją niezapisane zmiany. Zapisz i spróbuj ponownie.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} nie ma otwartego okna, więc serwer językowy mógł go odczytać w innym kodowaniu. Otwórz go i spróbuj ponownie.",
     "Str.CodeEditor.Msg.RenamedInModules": "Zmieniono nazwę w {0} modułach",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "W tym wierszu nie można ustawić punktu przerwania",
     "Str.CodeEditor.Msg.NoWatchExpression": "Nie zaznaczono wyrażenia czujki",

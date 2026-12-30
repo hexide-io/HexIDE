@@ -642,6 +642,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Cannot apply rename to {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Cannot rename {0}: the version is stale. Try again.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Cannot rename {0}: there are unsaved changes. Save and try again.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} has no window open, so the language server may have read it in another encoding. Open it and try again.",
     "Str.CodeEditor.Msg.RenamedInModules": "Renamed in {0} modules",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Breakpoint not allowed on this line",
     "Str.CodeEditor.Msg.NoWatchExpression": "No watch expression selected",

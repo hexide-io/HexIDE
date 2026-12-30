@@ -594,6 +594,83 @@ public sealed class FailedSaveTests : IDisposable
         Unsaved().Should().BeFalse("what its file holds is what it holds again");
     }
 
+    // A save wrote the citation as the tab's caption and deleted the companion with the text in it (#6731). No way out of the IDE does now.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Gauge1.frm")]
+    [InlineData("Gauge1.ctl")]
+    public async Task A_form_whose_text_a_save_would_lose_keeps_its_files_whatever_is_done_with_it(string file)
+    {
+        var control = file.EndsWith(".ctl", StringComparison.Ordinal);
+        var binary = control ? "Gauge1.ctx" : "Gauge1.frx";
+        File.WriteAllText(FileOf(file), DesignerFile(control, "Gauge1", "' code").Replace("End\r\nAttribute VB_Name",
+            "   Begin MSComctlLib.TabStrip Strip1 \r\n      Height          =   495\r\n      Left            =   240\r\n      TabIndex        =   1\r\n"
+            + "      Top             =   900\r\n      Width           =   1215\r\n      _ExtentX        =   2143\r\n      _ExtentY        =   873\r\n"
+            + "      _Version        =   393216\r\n      BeginProperty Tabs {1EFB6598-857C-11D1-B16A-00C0F0283628} \r\n         NumTabs         =   1\r\n"
+            + "         BeginProperty Tab1 {1EFB659A-857C-11D1-B16A-00C0F0283628} \r\n            Caption         =   $\"" + binary + "\":0000\r\n"
+            + "            ImageVarType    =   2\r\n         EndProperty\r\n      EndProperty\r\n   End\r\nEnd\r\nAttribute VB_Name"));
+        File.WriteAllBytes(FileOf(binary), [6, 0, 0, 0, .. "ab\r\ncd"u8]);
+        File.WriteAllText(FileOf("P.vbp"), $"Type=Exe\r\n{(control ? "UserControl" : "Form")}={file}\r\nStartup=\"Sub Main\"\r\nName=\"P\"\r\n");
+        localization.GetString("Str.Dialog.UnfaithfulSave.Body.One").Returns("Left as it was: {0}");
+        var (service, manager, _) = CreateService(windows, localization, events);
+        service.WithMaker(directory);
+        Directory.CreateDirectory(FileOf("standalone"));
+        File.WriteAllText(Path.Join(FileOf("standalone"), Vb6ProjectMaker.StandaloneRunnerName()!), "runner");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(FileOf("Copy" + Path.GetExtension(file)));
+        await service.OpenProject(FileOf("P.vbp"));
+        var project = manager.LoadedProjects.Single();
+        var form = control ? project.Modules.Single().FormPart! : project.Forms.Single();
+        var before = Directory.GetFiles(directory, "*", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllBytes);
+        bool Unsaved() => form.OwningModule is { } module ? service.HasUnsavedChanges(module) : service.HasUnsavedChanges(form);
+        Task<bool> SaveIt(bool saveAs) => form.OwningModule is { } module ? service.SaveModule(module, saveAs) : service.SaveForm(form, saveAs);
+        const string why = "Saving this form would lose the text of Strip1's Tab1.Caption, which is in the form's .frx file. "
+            + "HexIDE can't read it from there yet, so it leaves the form's files as they are (#6731).";
+        form.CanSaveFaithfully.Should().BeFalse();
+        form.UnfaithfulSaveReason.Should().Be(why);
+        Unsaved().Should().BeFalse();
+        Boxes().Should().BeEmpty();
+
+        using var designer = new FormEditViewModel(null!, events, service, null!, windows, Substitute.For<ISettingsService>(), localization).Initialize(form);
+        designer.WhyReadOnly.Should().Be(why);
+        SetCaption(designer, "Command1", "Typed", events, windows, localization);
+
+        Unsaved().Should().BeTrue();
+        (await SaveIt(saveAs: false)).Should().BeFalse();
+        (await SaveIt(saveAs: true)).Should().BeFalse();
+        await service.SaveAllProjects(saveAs: false);
+        Boxes().Should().HaveCount(3).And.AllBe($"Left as it was:   \u2022 Gauge1: {why}");
+        service.CaptureUnsavedWork().SelectMany(captured => captured.Documents).Should().NotContain(document => document.Content != null);
+        service.NotCopied.Should().Equal([(project, file)]);
+        var make = () => service.MakeProject(project, FileOf("Made.exe"));
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        Boxes().Should().HaveCount(4).And.AllBe($"Left as it was:   \u2022 Gauge1: {why}");
+        var refused = "";
+        (await service.PrepareVb6BuildAsync(project, FileOf("Made.exe"), _ => Task.FromResult(true), (whyNot, _) => refused = whyNot)).Should().BeNull();
+        refused.Should().Be($"HexIDE can't write Gauge1 ({why}) as they were read, so nothing was written");
+        Unchanged();
+
+        // Its companion is changed outside, and the form is read again. The banner over it hears of that.
+        List<string?> raised = [];
+        designer.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        before[FileOf(binary)] = [6, 0, 0, 0, .. "xy\r\nzz"u8];
+        File.WriteAllBytes(FileOf(binary), before[FileOf(binary)]);
+        (form.OwningModule is { } owner ? await service.ReloadModuleFromDisk(owner) : await service.ReloadFormFromDisk(form)).Should().BeTrue();
+        form.CanSaveFaithfully.Should().BeFalse();
+        designer.ReloadFromModel();   // as the file watcher does
+        raised.Should().Contain(nameof(designer.WhyReadOnly));
+        designer.WhyReadOnly.Should().Be(why);
+        Unsaved().Should().BeFalse();
+        (await SaveIt(saveAs: false)).Should().BeFalse();
+        Unchanged();
+
+        void Unchanged()
+        {
+            Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Should().BeEquivalentTo(before.Keys);
+            foreach (var (path, bytes) in before)
+                File.ReadAllBytes(path).Should().Equal(bytes);
+        }
+    }
+
     [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Gauge1.frm")]

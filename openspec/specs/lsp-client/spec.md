@@ -2923,7 +2923,11 @@ Unsaved changes alone SHALL NOT refuse an authorized edit; a buffer changed sinc
 refuse the whole edit with the existing changed-target wording, including when undo restores identical
 text at a newer document version.
 A document never opened to that server SHALL require no unsaved member changes, since those edits
-describe the file on disk. Rename previews and change annotations are outside
+describe the file on disk. The server can have read that file in another encoding, so its columns can be
+for another text (#9334). There, each place that a rename changes SHALL hold the old name, a part of it
+or a longer name with it, whole, and any other edit SHALL have no letter beyond ASCII before either of its
+ends in the line. Otherwise the whole edit SHALL be refused, and the reason SHALL say to open the document
+and try again. Rename previews and change annotations are outside
 this requirement (#1024).
 
 #### Scenario: Consecutive unversioned edits to an unsaved open target
@@ -2949,6 +2953,12 @@ this requirement (#1024).
 #### Scenario: Rename reaches a closed clean member
 - **WHEN** a rename edits a loaded member whose window is closed and which has no unsaved changes
 - **THEN** its window opens, its edits apply, and its undo reverts them
+
+#### Scenario: A closed member that the server has read in another encoding
+- **WHEN** a rename edits a line of a closed member in UTF-8 without a byte-order mark, after an accented letter that the
+  IDE reads as two in the host's code page
+- **THEN** no window opens and no buffer changes, in this member or in another one of the same answer
+- **AND** the refusal names the member and says to open it and try again
 
 #### Scenario: A target refuses the rename
 - **WHEN** any target is unresolved, read-only, stale, or has a protected edit

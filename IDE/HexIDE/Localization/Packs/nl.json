@@ -680,6 +680,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Kan de naamswijziging niet toepassen op {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kan {0} niet hernoemen: de versie is verouderd. Probeer het opnieuw.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kan {0} niet hernoemen: er zijn niet-opgeslagen wijzigingen. Sla op en probeer het opnieuw.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} heeft geen geopend venster, dus de taalserver kan het in een andere codering hebben gelezen. Open het en probeer het opnieuw.",
     "Str.CodeEditor.Msg.RenamedInModules": "Naam gewijzigd in {0} modules",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Op deze regel kan geen onderbrekingspunt worden ingesteld",
     "Str.CodeEditor.Msg.NoWatchExpression": "Er is geen controle-expressie geselecteerd",
