@@ -200,6 +200,27 @@ public sealed class TypedPropertyOnSaveTests : IDisposable
         Boxes().Should().BeEmpty();
     }
 
+    // Such a form is read-only, and its rows still take what's typed. It never counted as changed, so this went without a question (#9238).
+    [AvaloniaTheory]
+    [InlineData("close")]
+    [InlineData("exit")]
+    public async Task A_value_typed_for_a_form_that_couldnt_be_written_as_it_was_read_is_asked_about(string route)
+    {
+        await Open();
+        Form.MarkCouldNotBeWritten("the gauge is broken");
+        service.HasUnsavedChanges(Form).Should().BeFalse();
+        Type("Caption", "Zwei");
+
+        // The answer is to save it, and it can't be, so nothing closes.
+        var leave = () => Leave(route);
+        if (route == "close") await leave.Should().ThrowAsync<OperationCanceledException>();
+        else (await leave()).Should().BeFalse();
+
+        askedAbout.Should().Equal("Form1");
+        designer!.IsModified.Should().BeTrue();
+        Written.Should().Be(Source);
+    }
+
     [AvaloniaFact]
     public async Task Typing_goes_on_after_a_save_and_the_value_can_be_undone()
     {

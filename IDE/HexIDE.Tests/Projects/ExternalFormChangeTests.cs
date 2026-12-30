@@ -257,15 +257,30 @@ public class ExternalFormChangeTests : IDisposable
         var (svc, form, frmPath) = await OpenNormalised();
         File.WriteAllText(frmPath, TwoControlsPulled);
 
-        var reading = svc.ReloadFormFromDisk(form);
-        reading.IsCompleted.Should().BeFalse("it waits for the file");
-        form.UpdateCode("' typed\r\n");
-
-        (await reading).Should().BeFalse();
+        var asked = 0;
+        using (events.Subscribe<ApplyAllUnsavedChangesEvent>(_ => { if (++asked == 2) form.UpdateCode("' typed\r\n"); }))
+            (await svc.ReloadFormFromDisk(form)).Should().BeFalse();
+        asked.Should().Be(2);
         form.Code.Should().Be("' typed\r\n");
         svc.HasUnsavedChanges(form).Should().BeTrue();
         (await svc.ReloadFormFromDisk(form)).Should().BeTrue("nobody types this time");
         form.Code.Should().Contain("pulled");
+    }
+
+    [Fact]
+    public async Task ReloadFromDisk_LeavesAModuleThatWasEditedWhileItsFileWasRead()
+    {
+        var (svc, module) = await OpenWithModule();
+        File.AppendAllText(Path.Join(dir, "Module1.bas"), "' pulled\r\n");
+
+        var asked = 0;
+        using (events.Subscribe<ApplyAllUnsavedChangesEvent>(_ => { if (++asked == 2) module.UpdateCode("' typed\r\n"); }))
+            (await svc.ReloadModuleFromDisk(module)).Should().BeFalse();
+        asked.Should().Be(2);
+        module.Code.Should().Be("' typed\r\n");
+        svc.HasUnsavedChanges(module).Should().BeTrue();
+        (await svc.ReloadModuleFromDisk(module)).Should().BeTrue("nobody types this time");
+        module.Code.Should().Contain("pulled");
     }
 
     [Fact]

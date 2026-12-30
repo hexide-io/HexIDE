@@ -41,7 +41,12 @@ public static class VBFontExtensions
         && FontManager.Current.TryGetGlyphTypeface(new Typeface(family, font.ToFontStyle(), font.ToFontWeight()), out var face)
         && face.FontSimulations != FontSimulations.None;
 
-    internal static FontFamily FallbackFamily(string name) => new($"{name}, fonts:App#{name}, Liberation Sans");
+    internal static FontFamily FallbackFamily(string name) =>
+        new(NamesASource(name) ? "Liberation Sans" : $"{name}, fonts:App#{name}, Liberation Sans");
+
+    // Avalonia reads a#b as the font b out of the source a. It throws for some sources as soon as it's asked (/x#b), and for others while it draws,
+    // which ends the program (#9242). VB6's fonts have no sources, so a name with a # in it is only the name of a font that's missing.
+    private static bool NamesASource(string name) => name.Contains('#');
 
     internal static string? InstalledSubstitute(string? name)
     {
@@ -66,9 +71,15 @@ public static class VBFontExtensions
     /// "\0W\0i\0n...", its UTF-16 name read as single bytes. A comparison as it stands never matches a symbol font.
     /// </remarks>
     public static bool IsInstalled(string? family) =>
-        !string.IsNullOrEmpty(family) && Installed.GetValue(FontManager.Current, static _ => new(StringComparer.OrdinalIgnoreCase)).GetOrAdd(family, name =>
+        !string.IsNullOrEmpty(family) && !NamesASource(family) && Installed.GetValue(FontManager.Current, static _ => new(StringComparer.OrdinalIgnoreCase)).GetOrAdd(family, name =>
             FontManager.Current.TryGetGlyphTypeface(new Typeface(name), out var typeface)
             && string.Equals(typeface.FamilyName.Replace("\0", ""), name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The family of a name taken as it stands, from an RTF text or a cell. One that Avalonia would look for in a source is a missing font's (#9242).
+    /// </summary>
+    internal static FontFamily Named(string? name) =>
+        string.IsNullOrWhiteSpace(name) || NamesASource(name) ? FontFamily.Default : new FontFamily(name);
 
     /// <summary>
     /// Whether a program's FontName could name this family here: installed, or one of the Windows text fonts vb6.exe

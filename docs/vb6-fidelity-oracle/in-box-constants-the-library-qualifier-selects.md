@@ -171,3 +171,31 @@ same day, but the inventory went on rating seven of them Dies until #1633 probed
 type library value, bare, as `VBA.x`, as `VBA.Constants.x` and in a module-level `Const`, under `Option
 Explicit`. A status that a fix does not update outlives the fix.
 
+## VBA's modules in front of a function: `Strings.Len`, `DateTime.Now` (2026-12-30, `/make`, native and p-code, SP6)
+
+**The question.** The VBA library keeps its functions in modules that the Object Browser shows: Strings, Conversion, Math, DateTime, Information, Interaction, FileSystem, Financial. Can a program write the module's name in front, without `VBA.`?
+
+**The probe.** 36 functions and constants of all eight modules, of Constants and of six enums, each with and without `VBA.` before the module; three statements; and names that are something else as well. 87 rows, native and p-code the same in each.
+
+| Written | VB6 |
+|---|---|
+| `Strings.Len("abc")`, `Strings.Left$("abc", 2)`, `Conversion.Val("5a")`, `Conversion.CLng(5)`, `Math.Abs(-5)`, `Math.Round(2.5)`, `DateTime.Now`, `DateTime.Date`, `DateTime.Timer`, `DateTime.DateSerial(2000, 1, 1)`, `Information.IsNull(Null)`, `Information.RGB(1, 0, 0)`, `Interaction.IIf(True, 1, 2)`, `Interaction.Environ$("x")`, `Financial.Pmt(0.1, 5, -100)`, `FileSystem.Dir$("nothere.xyz")`, `FileSystem.FreeFile` | all run and give the function's value: 3, "ab", 5, 5, 5, 2 and so on |
+| the same with `VBA.` before the module | the same |
+| `Information.Err.Clear`, `Interaction.DoEvents`, `Math.Randomize 5` | run as statements |
+| `Constants.vbCr`, `VbVarType.vbString`, `VbMsgBoxStyle.vbYesNo`, `VbCompareMethod.vbTextCompare` | the value, with `VBA.` too |
+| `ColorConstants.vbRed`, `SystemColorConstants.vbWindowText`, `KeyCodeConstants.vbKeyA` | the value; with `VBA.` the compile error "Method or data member not found", as they are VBRUN's |
+| `Strings.CLng("5")`, `Math.Len("abc")`, `VBA.Math.Len("abc")`, `Interaction.vbCr` | compile error "Method or data member not found": **the function has to be in that module** |
+| `TypeName(Strings)` | compile error "Expected variable or procedure, not module" |
+| `Set o = Strings` | compile error "Type mismatch" |
+| `With Strings` | compile error "With object must be user-defined type, Object, or Variant" |
+| `Dim Strings As String`, `Dim Math As Long` | the variable: `Math + Abs(-1)` with 5 in it is 6 |
+| `Dim Strings As New Own`, a class with its own `UCase` | `Strings.UCase("abc")` is the class's; `Strings.LCase("ABC")`, which it hasn't got, "Method or data member not found" |
+
+**As a statement** (2026-12-30, 160 rows: 25 of the library's Subs and functions, each bare, with `VBA.`, with its module and with both; native and p-code alike):
+
+- **All of them run in all four ways,** `VBA.Interaction.DoEvents`, `VBA.Information.Err.Clear`, `VBA.Err.Raise 5` and `VBA.Strings.UCase "abc"` among them. `Err` alone on a line is taken too.
+- **Three that are words of the language can't stand bare as a statement, but can with something in front:** `Len "abc"`, `CStr 5` and `Abs -1` are "Syntax error", `VBA.Len "abc"`, `Conversion.CStr 5` and `Math.Abs -1` run. It's the same with `Call DoEvents`, "Syntax error", beside `Call VBA.DoEvents`, which runs.
+- `DoEvents()` with empty brackets is "Syntax error" in all four ways, without `Call`.
+- `Now` is "Invalid use of property" in all of them.
+
+**HexIDE,** main at `c46a616b2` in the headless runner: with `VBA.` before the module the functions run. Without it all 28 raise 424, and under `Option Explicit` the program ends with "Variable not defined" (`Strings.Len` and `Math.Abs` tried); `Information.Err` and `Interaction.DoEvents` raise 424 too. The constants and `Math.Randomize 5` run. `VBA.Math.Len("abc")` is 3 there, since the module isn't checked.

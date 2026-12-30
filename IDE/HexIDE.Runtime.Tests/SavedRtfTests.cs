@@ -184,7 +184,9 @@ public class SavedRtfTests
         RtfDocument.Read(@"{\rtf1 " + new string('{', deep) + "x" + new string('}', deep) + "}", saved: true).Text.Should().Be("x");
     }
 
-    /// <summary>A megabyte of lines took 22 seconds, one of tab stops a minute. Each takes a fraction of a second, and ten are enough for the slowest machine.</summary>
+    /// <summary>A megabyte of lines took 22 seconds, one of tab stops a minute. Each takes a fraction of a second, and ten are enough for the slowest machine.
+    /// One that's busy can stall for longer, as it did for 14.7 seconds, so there are three tries. A reader that has got slow takes too long in each. There's nothing to
+    /// count instead: with each line put in at the front, it took a hundred times as long and used the same memory.</summary>
     [Theory]
     [InlineData(@"a\par ")]
     [InlineData(@"{\b a}")]
@@ -195,10 +197,17 @@ public class SavedRtfTests
     public void A_long_text_opens_at_once(string piece)
     {
         var source = @"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0 " + string.Concat(Enumerable.Repeat(piece, 1_500_000 / piece.Length)) + "}";
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var document = RtfDocument.Read(source, saved: true);
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
-        document.Text.Should().NotStartWith("{");
+        var limit = TimeSpan.FromSeconds(10);
+        var took = limit;
+        RtfDocument? document = null;
+        for (var tries = 0; tries < 3 && took >= limit; tries++)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            document = RtfDocument.Read(source, saved: true);
+            took = clock.Elapsed;
+        }
+        took.Should().BeLessThan(limit, "one of three tries has to be quick");
+        document!.Text.Should().NotStartWith("{");
     }
 
     /// <summary>Texts with a piece cut out, put in twice or mixed with another's. Each opens, and what's written of it reads as a whole again.</summary>

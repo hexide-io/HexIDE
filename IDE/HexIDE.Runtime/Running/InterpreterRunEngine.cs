@@ -579,8 +579,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
 
         private HexIDE.Runtime.AvaloniaInterop.AvaloniaDisplay? display;
         public IVbDisplay Display => display ??= new HexIDE.Runtime.AvaloniaInterop.AvaloniaDisplay(() =>
-            (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
-                ?.MainWindow);
+            ((Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
+                ?.MainWindow as Avalonia.Controls.TopLevel)?.Screens);
 
         /// <summary>
         /// A CommonDialog's Open or Save As (#1084), through the IDE's own pickers, so an automation client answers one

@@ -65,7 +65,8 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
     }
 
     internal static (ProjectService Service, IProjectManager Manager, IDocumentDockService Dock) CreateService(
-        IWindowManager windows, ILocalizationService localization, IEventBus events, ILspClient? lsp = null, FileBaselineStore? known = null)
+        IWindowManager windows, ILocalizationService localization, IEventBus events, ILspClient? lsp = null, FileBaselineStore? known = null,
+        ContributedProjects? types = null)
     {
         var loaded = new List<ProjectDefinition>();
         var manager = Substitute.For<IProjectManager>();
@@ -81,7 +82,7 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
             windows, events, manager, Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             sidecar, known ?? new FileBaselineStore(), localization,
             new HeaderRefresher(events, dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create(),
-            lspClient: lsp is null ? null : () => lsp);
+            lspClient: lsp is null ? null : () => lsp, contributed: types);
 
         return (service, manager, dock);
     }

@@ -169,17 +169,6 @@ public class TabStripRuntimeTests
         printed.Should().Equal("&Mnemonic", "Tip", "True", "42", "Integer", "Renamed", "438");
     }
 
-    [AvaloniaFact]
-    public void Files_remain_read_only_until_the_faithful_writer_lands()
-    {
-        var (root, _, _, _) = ContainerRuntimeHarness.Spawn(Form);
-        root.Should().NotBeNull();
-        var form = new FormDeserializer().Deserialize(
-            new ProjectDefinition(VBProjectType.EXE, "Test"),
-            Form, new Sink())!;
-        form.CanSaveFaithfully.Should().BeFalse();
-    }
-
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) { }

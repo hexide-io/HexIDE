@@ -1,4 +1,5 @@
 using Avalonia.Platform.Storage;
+using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Infrastructure;
 using HexIDE.Localization;
@@ -7,6 +8,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.VisualDesigner;
 using static HexIDE.Tests.Projects.HeldOuterLineFormSaveTests;
 
 namespace HexIDE.Tests.Projects;
@@ -26,6 +28,7 @@ public sealed class FailedSaveTests : IDisposable
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();
     private readonly Action closeWindow = Substitute.For<Action>();
+    private readonly EventBus events = new();
     private FileStream? heldOpen;
 
     public static bool OnWindows => OperatingSystem.IsWindows();
@@ -461,6 +464,229 @@ public sealed class FailedSaveTests : IDisposable
             File.ReadAllBytes(file).Should().Equal(bytes);
         project.Modules.Single().Code.Should().Contain("Debug.Print 1");
         service.HasUnsavedChanges(form).Should().BeTrue("what it holds can't be compared, so nobody may close it unasked");
+    }
+
+    private const string Broken = "' its gauge is broken";
+
+    /// <summary>A project with one form or UserControl that can't be written from the start: its control throws something made up (#9238).</summary>
+    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Designer)> OpenWithADesignerThatThrows(string file, string name = "Gauge1")
+    {
+        var control = file.EndsWith(".ctl", StringComparison.Ordinal);
+        File.WriteAllText(FileOf(file), DesignerFile(control, name, Broken));
+        File.WriteAllText(FileOf("Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n" + Source);
+        File.WriteAllText(FileOf("P.vbp"), $"Type=Exe\r\n{(control ? "UserControl" : "Form")}={file}\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"P\"\r\n");
+        localization.GetString("Str.Dialog.UnfaithfulSave.Body.One").Returns("Left as it was: {0}");
+        var (service, manager, _) = CreateService(windows, localization, events, types: Vb6Types.ThatThrowAt(Broken, "the gauge is broken"));
+        await service.OpenProject(FileOf("P.vbp"));
+        var project = manager.LoadedProjects.Single();
+        return (service, project, control ? project.Modules.Single(m => m.Kind == ModuleKind.UserControl).FormPart! : project.Forms.Single());
+    }
+
+    private static string DesignerFile(bool control, string name, string code) =>
+        $"VERSION 5.00\r\nBegin {(control ? "VB.UserControl" : "VB.Form")} Gauge1 \r\n   ClientHeight    =   3015\r\n   ClientWidth     =   4560\r\n"
+        + "   Begin VB.CommandButton Command1 \r\n      Caption         =   \"One\"\r\n      Height          =   495\r\n      Left            =   240\r\n"
+        + "      TabIndex        =   0\r\n      Top             =   240\r\n      Width           =   1215\r\n   End\r\n"
+        + $"End\r\nAttribute VB_Name = \"{name}\"\r\nAttribute VB_Exposed = False\r\n{code}\r\n";
+
+    // It ended the opening of the project. Every file after it counted as unsaved, and the save stopped at it before it wrote any (#9238).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Gauge1.frm", "Gauge1")]
+    [InlineData("Gauge1.frm", "Another name")]
+    [InlineData("Gauge1.ctl", "Gauge1")]
+    public async Task A_form_that_cant_be_written_as_it_was_read_is_read_only_and_the_others_are_saved(string file, string name)
+    {
+        var (service, project, designer) = await OpenWithADesignerThatThrows(file, name);
+        var before = File.ReadAllBytes(FileOf(file));
+        var module = project.Modules.Single(m => m.Name == "Module1");
+
+        designer.CanSaveFaithfully.Should().BeFalse();
+        designer.UnfaithfulSaveReason.Should().Be("the gauge is broken");
+        project.Forms.Should().NotContain(form => service.HasUnsavedChanges(form));
+        project.Modules.Should().NotContain(m => service.HasUnsavedChanges(m));
+        service.HasUnsavedChanges(project).Should().BeFalse();
+        service.CaptureUnsavedWork().Should().BeEmpty();
+        service.NotCopied.Should().BeEmpty();
+
+        Edit(project, "Module1");
+        service.HasUnsavedChanges(module).Should().BeTrue();
+        windows.ClearReceivedCalls();
+        await service.SaveAllProjects(saveAs: false);
+
+        File.ReadAllText(FileOf("Module1.bas")).Should().Contain("Debug.Print 1");
+        File.ReadAllBytes(FileOf(file)).Should().Equal(before);
+        Boxes().Should().BeEmpty("nobody has changed the form");
+    }
+
+    /// <summary>Selects a form's control as somebody does, and gives it a caption in the Properties window.</summary>
+    internal static void SetCaption(FormEditViewModel designer, string control, string caption, IEventBus events, IWindowManager windows,
+        ILocalizationService localization)
+    {
+        var dock = Substitute.For<IDocumentDockService>();
+        var properties = new PropertiesToolViewModel(dock, events, windows, localization);
+        designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == control);
+        dock.ActiveDocument.Returns(designer);
+        dock.PropertyChanged += Raise.Event<System.ComponentModel.PropertyChangedEventHandler>(dock,
+            new System.ComponentModel.PropertyChangedEventArgs(nameof(dock.ActiveDocument)));
+        properties.Properties.OfType<PropertyViewModel>().Single(row => row.Name == "Caption").Value = caption;
+    }
+
+    // Read-only turns off its surface and its code window. The Properties window and the menus go on changing it, and it never counted
+    // as changed, so closing lost that without a question (#9238).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Gauge1.frm", "a caption")]
+    [InlineData("Gauge1.ctl", "a caption")]
+    [InlineData("Gauge1.frm", "a control deleted")]
+    [InlineData("Gauge1.ctl", "Lock Controls")]
+    [InlineData("Gauge1.ctl", "a new name")]
+    public async Task A_form_that_cant_be_written_counts_as_changed_from_its_first_change_on(string file, string change)
+    {
+        var (service, project, form) = await OpenWithADesignerThatThrows(file);
+        var before = File.ReadAllBytes(FileOf(file));
+        bool Unsaved() => form.OwningModule is { } module ? service.HasUnsavedChanges(module) : service.HasUnsavedChanges(form);
+        using var designer = new FormEditViewModel(null!, events, service, null!, windows, Substitute.For<ISettingsService>(), localization)
+            .Initialize(form);
+        events.Publish(new ApplyAllUnsavedChangesEvent());
+        Unsaved().Should().BeFalse("it has only been looked at");
+        designer.IsModified.Should().BeFalse();
+
+        switch (change)
+        {
+            case "a caption": SetCaption(designer, "Command1", "Typed", events, windows, localization); break;
+            case "a control deleted":
+                designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == "Command1");
+                designer.DeleteSelected();
+                break;
+            case "Lock Controls": designer.ToggleLockControls(); break;
+            default: ModuleRename.Apply(form.OwningModule!, "Gauge2", events); break;
+        }
+
+        Unsaved().Should().BeTrue();
+        if (change != "a new name") designer.IsModified.Should().BeTrue();
+        form.CanSaveFaithfully.Should().BeFalse();
+
+        // Nothing can make a copy of it, and the others' are made all the same.
+        Edit(project, "Module1");
+        service.CaptureUnsavedWork().Single().Documents.Where(d => d.Content is not null).Select(d => d.Name).Should().Equal("Module1");
+        service.NotCopied.Should().Equal([(project, file)]);
+
+        windows.ClearReceivedCalls();
+        await service.SaveAllProjects(saveAs: false);
+        File.ReadAllText(FileOf("Module1.bas")).Should().Contain("Debug.Print 1");
+        File.ReadAllBytes(FileOf(file)).Should().Equal(before);
+        var name = change == "a new name" ? "Gauge2" : "Gauge1";
+        Boxes().Should().Equal($"Left as it was:   \u2022 {name}: the gauge is broken");
+        Unsaved().Should().BeTrue("what was changed is nowhere but here");
+
+        string[] asked = [];
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            asked = [.. call.Arg<SaveChangesViewModel>().ChangedFiles.Select(changed => changed.Name)];
+            call.Arg<SaveChangesViewModel>().Cancel();
+            return false;
+        });
+        var close = () => service.UnloadAllProjects();
+        await close.Should().ThrowAsync<OperationCanceledException>("the answer was Cancel");
+        asked.Should().Equal(name);
+
+        (form.OwningModule is { } control ? await service.ReloadModuleFromDisk(control) : await service.ReloadFormFromDisk(form)).Should().BeTrue();
+        Unsaved().Should().BeFalse("what its file holds is what it holds again");
+    }
+
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Gauge1.frm")]
+    [InlineData("Gauge1.ctl")]
+    public async Task Saving_a_form_that_cant_be_written_as_it_was_read_says_why(string file)
+    {
+        var (service, project, designer) = await OpenWithADesignerThatThrows(file);
+        var before = File.ReadAllBytes(FileOf(file));
+
+        var saved = designer.OwningModule is { } module ? await service.SaveModule(module, saveAs: false) : await service.SaveForm(designer, saveAs: false);
+
+        saved.Should().BeFalse();
+        Boxes().Should().Equal("Left as it was:   \u2022 Gauge1: the gauge is broken");
+        File.ReadAllBytes(FileOf(file)).Should().Equal(before);
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task Its_reason_isnt_said_again_once_the_form_is_refused_for_another()
+    {
+        var (service, _, form) = await OpenWithADesignerThatThrows("Gauge1.frm");
+        await service.SaveForm(form, saveAs: false);
+        // A ListBox can't hold a control, so this form is refused too, by its reader.
+        File.WriteAllText(FileOf("Gauge1.frm"), DesignerFile(false, "Gauge1", "' mended").Replace("End\r\nAttribute VB_Name",
+            "   Begin VB.ListBox List1 \r\n      Begin VB.CommandButton Command1 \r\n      End\r\n   End\r\nEnd\r\nAttribute VB_Name"));
+        (await service.ReloadFormFromDisk(form)).Should().BeTrue();
+
+        (await service.SaveForm(form, saveAs: false)).Should().BeFalse();
+
+        Boxes().Should().HaveCount(2).And.EndWith("Left as it was:   \u2022 Gauge1");
+    }
+
+    // The verdict is on what the file held, so it goes when the file is read again and can be written.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Gauge1.frm")]
+    [InlineData("Gauge1.ctl")]
+    public async Task A_form_that_can_be_written_after_all_once_its_file_is_read_again_is_no_longer_read_only(string file)
+    {
+        var (service, project, designer) = await OpenWithADesignerThatThrows(file);
+        File.WriteAllText(FileOf(file), DesignerFile(designer.OwningModule is not null, "Gauge1", "' mended"));
+
+        var read = designer.OwningModule is { } module ? await service.ReloadModuleFromDisk(module) : await service.ReloadFormFromDisk(designer);
+
+        read.Should().BeTrue();
+        designer.CanSaveFaithfully.Should().BeTrue();
+        bool Unsaved() => designer.OwningModule is { } owner ? service.HasUnsavedChanges(owner) : service.HasUnsavedChanges(designer);
+        Unsaved().Should().BeFalse();
+        if (designer.OwningModule is { } edited) edited.UpdateCode(edited.Code + "' typed\r\n");
+        else designer.UpdateCode(designer.Code + "' typed\r\n");
+        Unsaved().Should().BeTrue();
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task A_form_added_to_a_project_that_cant_be_written_as_it_was_read_is_added_read_only()
+    {
+        var (service, project, _) = await OpenWithADesignerThatThrows("Gauge1.ctl");
+        File.WriteAllText(FileOf("Form2.frm"), DesignerFile(false, "Form2", Broken).Replace("VB.Form Gauge1", "VB.Form Form2"));
+
+        var added = await service.AddExistingForm(project, FileOf("Form2.frm"));
+
+        added.Document.Should().BeSameAs(project.Forms.Single());
+        added.Document!.CanSaveFaithfully.Should().BeFalse();
+        service.HasUnsavedChanges(added.Document).Should().BeFalse();
+    }
+
+    // Nothing is known that throws there, and these don't go read-only: they count as changed, so nobody closes them unasked.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("module")]
+    [InlineData("project file")]
+    public async Task A_module_or_project_file_that_cant_be_written_as_it_was_read_doesnt_end_the_opening(string which)
+    {
+        File.WriteAllText(FileOf("Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n" + (which == "module" ? Broken + "\r\n" : "") + Source);
+        File.WriteAllText(FileOf("Module2.bas"), "Attribute VB_Name = \"Module2\"\r\n" + Source);
+        File.WriteAllText(FileOf("P.vbp"),
+            "Type=Exe\r\nModule=Module1; Module1.bas\r\nModule=Module2; Module2.bas\r\nStartup=\"Sub Main\"\r\nName=\"Gauges\"\r\n");
+        var events = new EventBus();
+        var opened = 0;
+        events.Subscribe<ProjectOpenedEvent>(_ => opened++);
+        var (service, manager, _) = CreateService(windows, localization, events,
+            types: Vb6Types.ThatThrowAt(which == "module" ? Broken : "Gauges", "the gauge is broken"));
+
+        await service.OpenProject(FileOf("P.vbp"));
+
+        opened.Should().Be(1);
+        var project = manager.LoadedProjects.Single();
+        service.HasUnsavedChanges(project).Should().Be(which != "module");
+        service.HasUnsavedChanges(project.Modules.Single(module => module.Name == "Module1")).Should().Be(which == "module");
+        service.HasUnsavedChanges(project.Modules.Single(module => module.Name == "Module2")).Should().BeFalse();
+        (await service.SaveModule(Edit(project, "Module2"), saveAs: false)).Should().BeTrue();
+        File.ReadAllText(FileOf("Module2.bas")).Should().Contain("Debug.Print 1");
     }
 
     [AvaloniaTheory]

@@ -42,6 +42,7 @@ internal sealed partial class RuntimeDrawing
     private WriteableBitmap? bitmap;
     private bool dirty;
     private bool drawnOn; // FontTransparent counts at once until something is drawn (measured).
+    private bool keptUnshown; // Something was drawn with AutoRedraw on, and no event has run since.
 
     private RuntimeDrawing(Control owner, Canvas host, ComponentInstance component, DrawingHandles handles)
     {
@@ -146,6 +147,11 @@ internal sealed partial class RuntimeDrawing
                     drawing.EnsureSurface();
                     drawing.handles.Retire(drawing.redrawHandle);
                     drawing.autoRedraw = enabled;
+                    // Off, a UserControl has a Paint only where a drawing still waits to be shown (measured). With one each time, a Paint that
+                    // says AutoRedraw = False painted without end (#9267).
+                    if (!enabled && drawing.keptUnshown)
+                        (owner as VBUserControl)?.PaintOverKept();
+                    drawing.keptUnshown = false;
                     if (enabled)
                     {
                         // What was drawn while it was off stays in the window until its next repaint, and isn't kept (measured).
@@ -344,7 +350,7 @@ internal sealed partial class RuntimeDrawing
         {
             // A host without Screen can still draw against its runtime window.
         }
-        return AvaloniaDisplay.PrimarySize(window) ?? default;
+        return AvaloniaDisplay.PrimarySize(((TopLevel)window).Screens) ?? default;
     }
 
     private void EnsureSurface()
@@ -573,11 +579,12 @@ internal sealed partial class RuntimeDrawing
     private void Changed()
     {
         dirty = true;
+        keptUnshown |= autoRedraw;
         if (publishing) return;
         publishing = true;
         Dispatcher.UIThread.Post(() =>
         {
-            publishing = false;
+            publishing = keptUnshown = false;
             if (dirty && host.IsAttachedToVisualTree()) Publish();
         }, DispatcherPriority.Render);
     }

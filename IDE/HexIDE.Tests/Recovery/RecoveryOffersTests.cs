@@ -13,6 +13,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
 using HexIDE.Tests.Projects;
+using HexIDE.VisualDesigner;
 using static HexIDE.Tests.Projects.CompanionTextReadTests;
 
 namespace HexIDE.Tests.Recovery;
@@ -250,6 +251,114 @@ public sealed class RecoveryOffersTests : IDisposable
         .ToDictionary(f => Path.GetFileName(f)!, File.ReadAllBytes);
 
     private static ModuleDefinition Module(ProjectDefinition project, string name) => project.Modules.Single(m => m.Name == name);
+
+    // What one form threw as its project was opened ended the opening, and the offer, which comes last, never came (#9238).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Module1")]
+    [InlineData("Form1")]
+    public async Task A_form_that_cant_be_written_keeps_no_work_from_being_offered(string edited)
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        if (edited == "Form1") first.Project.Forms.Single().UpdateCode("' typed\r\n");
+        else Module(first.Project, "Module1").UpdateCode("' typed\r\n");
+        Crash(first);
+        File.AppendAllText(Path.Join(dir, "Form1.frm"), "' its gauge is broken\r\n");
+        var second = new Session(Vb6Types.ThatThrowAt("' its gauge is broken", "the gauge is broken"));
+        var offers = Offers(second, second.Bus);
+        answers.Enqueue(Restore);
+
+        await second.Service.OpenProject(vbp);
+
+        shown.Should().ContainSingle();
+        offers.WaitingCount.Should().Be(0);
+        var form = second.Project.Forms.Single();
+        if (edited == "Form1")
+        {
+            // What came back can be written, so it's unsaved work like any other, and no longer the form that can't be.
+            form.Code.Should().Contain("' typed");
+            form.CanSaveFaithfully.Should().BeTrue();
+            second.Service.HasUnsavedChanges(form).Should().BeTrue();
+            return;
+        }
+        Module(second.Project, "Module1").Code.Should().Contain("' typed");
+        second.Service.HasUnsavedChanges(Module(second.Project, "Module1")).Should().BeTrue();
+        second.Service.HasUnsavedChanges(Module(second.Project, "Module2")).Should().BeFalse();
+        form.CanSaveFaithfully.Should().BeFalse();
+        second.Service.HasUnsavedChanges(form).Should().BeFalse("nobody has changed it");
+    }
+
+    // One that has been changed all the same, in the Properties window, is one the backup tries to write (#9238).
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task A_changed_form_that_cant_be_written_keeps_no_work_from_being_backed_up()
+    {
+        var vbp = WriteProject(dir);
+        await Opened(vbp);
+        var file = Path.Join(dir, "Form1.frm");
+        File.AppendAllText(file, "' its gauge is broken\r\n");
+        var onDisk = File.ReadAllBytes(file);
+        ContributedProjects Types() => Vb6Types.ThatThrowAt("' its gauge is broken", "the gauge is broken");
+        var first = new Session(Types());
+        await first.Service.OpenProject(vbp);
+        var changed = first.Project.Forms.Single();
+        using (var designer = new FormEditViewModel(null!, first.Bus, first.Service, null!, first.Windows, Substitute.For<ISettingsService>(),
+                   Substitute.For<ILocalizationService>()).Initialize(changed))
+        {
+            FailedSaveTests.SetCaption(designer, "Form1", "Typed", first.Bus, first.Windows, Substitute.For<ILocalizationService>());
+            first.Service.HasUnsavedChanges(changed).Should().BeTrue();
+            Module(first.Project, "Module1").UpdateCode("' typed\r\n");
+            Crash(first);
+        }
+        first.Service.NotCopied.Should().Equal([(first.Project, "Form1.frm")]);
+        var second = new Session(Types());
+        Offers(second, second.Bus);
+        string? holds = null;
+        answers.Enqueue(dialog =>
+        {
+            holds = dialog.Items.Single().Holds;
+            return Restore(dialog);
+        });
+
+        await second.Service.OpenProject(vbp);
+
+        holds.Should().Be("Str.Dialog.Recovery.Holds: Module1");
+        Module(second.Project, "Module1").Code.Should().Contain("' typed");
+        second.Service.HasUnsavedChanges(Module(second.Project, "Module1")).Should().BeTrue();
+        second.Service.HasUnsavedChanges(second.Project.Forms.Single()).Should().BeFalse("its file is as it was, and so is the form");
+        File.ReadAllBytes(file).Should().Equal(onDisk);
+    }
+
+    // The same with the controls that couldn't be written without the two lines VB6 always writes for them (#9238).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("MSComctlLib.StatusBar")]
+    [InlineData("MSComctlLib.TabStrip")]
+    [InlineData("TabDlg.SSTab")]
+    public async Task Work_beside_a_form_with_a_control_that_has_no_extents_is_offered_and_the_form_saved(string type)
+    {
+        var vbp = WriteProject(dir);
+        var form = Path.Join(dir, "Form1.frm");
+        File.WriteAllText(form, File.ReadAllText(form).Replace("End\r\nAttribute",
+            $"   Begin {type} Control1\r\n      Height = 375\r\n      Left = 0\r\n      Top = 2820\r\n      Width = 4680\r\n   End\r\nEnd\r\nAttribute"));
+        var first = new Session();
+        await first.Service.OpenProject(vbp);
+        Module(first.Project, "Module1").UpdateCode("' typed\r\n");
+        first.Service.HasUnsavedChanges(first.Project.Forms.Single()).Should().BeFalse();
+        Crash(first);
+        var second = new Session();
+        Offers(second, second.Bus);
+        answers.Enqueue(Restore);
+
+        await second.Service.OpenProject(vbp);
+
+        shown.Should().ContainSingle();
+        Module(second.Project, "Module1").Code.Should().Contain("' typed");
+        second.Project.Forms.Single().UpdateCode("' typed here\r\n");
+        (await second.Service.SaveForm(second.Project.Forms.Single(), saveAs: false)).Should().BeTrue();
+        File.ReadAllText(form).Should().Contain("' typed here").And.Contain("_ExtentX").And.Contain($"Begin {type} Control1");
+    }
 
     // The recovered text went into a running or stopped program's module at once, and the program ran on with the code it had
     // started with (#8991).

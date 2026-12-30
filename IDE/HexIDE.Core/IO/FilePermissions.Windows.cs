@@ -146,6 +146,21 @@ internal static partial class FilePermissions
     [SupportedOSPlatform("windows")]
     private static bool OpenToThisUserAlone(string path) => Give(path, () => OnlyThisUser(path));
 
+    // Asks for what moving a file takes.
+    [SupportedOSPlatform("windows")]
+    private static bool MayMove(string path)
+    {
+        try
+        {
+            using var _ = new FileInfo(path).Create(FileMode.Open,
+                FileSystemRights.Delete | FileSystemRights.ReadAttributes | FileSystemRights.Synchronize, FileShare.ReadWrite | FileShare.Delete,
+                1, FileOptions.None, null);
+            return true;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or FileNotFoundException) { return false; }
+        catch (Exception) { return true; }
+    }
+
     // Where this is refused, the file stays closed to everybody else, and the save goes on.
     [SupportedOSPlatform("windows")]
     private static void GiveBack(string path, byte[] rights) => Give(path, () => Closed(rights));

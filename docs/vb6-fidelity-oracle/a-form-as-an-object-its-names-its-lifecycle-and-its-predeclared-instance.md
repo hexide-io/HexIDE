@@ -107,7 +107,8 @@ second form, `Form2`, only through its name, and `Form2` logs its events.
 
 So the form's name names an instance that VB6 creates on first use:
 - **Reaching a Public of the form creates the instance** and raises Initialize, but does not load it.
-- **Reaching a built-in member or a control loads it** and raises Load. A Public of the form does not.
+- **Reaching a built-in member or a control loads it** and raises Load. A Public of the form does not. (A control's
+  own name doesn't, only its first member does: [measured on 2026-12-29](#a-variable-that-holds-a-control-of-an-unloaded-form-2026-12-29-9237-8391-make-native-and-p-code-sp6).)
 - **`Unload` unloads the form, not the instance.** No Terminate is raised, the form's variables keep their values
   (`Score` is still 5), and the next built-in member loads the same instance again, with Load and no Initialize.
 - **`Set Form2 = Nothing` ends the instance.** Terminate is raised, and the next use creates a new one, with Initialize
@@ -218,3 +219,111 @@ A form that holds a control drawn on it never terminates, and the likely reason 
 terminate, probably since `Unload` has removed that control. `WithEvents` makes no difference.
 
 HexIDE raises `Form_Terminate` in all three.
+
+## A variable that holds a control of an unloaded form (2026-12-29, #9237, #8391, `/make`, native and p-code, SP6)
+
+**The question.** After `Set t = Form2.Text1` and `Unload Form2`, what does `t.Text` do: load the form again, raise an error, or
+give the old value? And does `t` keep the form alive once `Form2`, or the variable `f` of a `New Form2`, is set to Nothing?
+
+**The answer.**
+- **It loads the form again,** and gives the value from the form file.
+- **`t` keeps the form's object alive only if the form was loaded at the moment `t` was set.** Loading it later changes nothing.
+
+**The probes.** Two tables of small statements, 2,164 and 1,359 rows, each row on its own fresh `Form2`, built with `/make` and run
+in session 0. Native and p-code agreed on every row. `Form2` logs Initialize, Load, QueryUnload, Unload and Terminate, and holds one of
+each intrinsic control, a Label in a PictureBox, a TextBox array, a menu and a ProgressBar. `Form1` stays loaded, so `Forms.Count`
+starts at 1.
+
+### While the form's object is still there
+
+The form was loaded, its `Text1` given the text "changed", `t` set, and the form unloaded. By the form's name, and with `f As Form2`:
+
+| Statement | `Forms.Count` before and after | Raised | Result |
+|---|---|---|---|
+| `v = t.Text`, also `Len(t.Text)`, `v = t`, `With t`, `t` as an argument `As Object` | 1, 2 | Load | **"design"**, the form file's text |
+| `t.Name`, `.Visible`, `.Left`, `.Enabled`, `.Tag`, `.hWnd`, `.TabIndex`, `.BackColor`, `.Font.Name`, `.SelStart`, `.Parent.Name`, `.Container.Name` | 1, 2 | Load | as in the form file |
+| `t.Index`, of a control that's in no array | 1, 2 | Load | 343 |
+| `t.Text = "x"` | 1, 2 | Load, Change | `t.Text` and `Form2.Text1.Text` are both "x" |
+| `t.Visible = False`, `t.Move 1, 2`, `t.Refresh`, `t.ZOrder`, `t.Font.Bold = True` | 1, 2 | Load | |
+| `t.SetFocus` | 1, 2 | Load | 5 |
+| `TypeName(t)`, `t Is Nothing`, `TypeOf t Is TextBox`, `IsObject(t)` | 1, 1 | nothing | `TextBox`, False, True, True |
+| `t Is Form2.Text1` | 1, 1 | nothing | **True** |
+| `t.Text`, after `Unload Form2` and `Load Form2` | 2, 2 | nothing | "design" |
+
+- **It's the same with `t As TextBox`, `Control`, `Object` and `Variant`,** and for each of a Label, CommandButton, CheckBox, ListBox,
+  ComboBox, PictureBox, a Label inside it, HScrollBar, Timer, Shape, Line, Image, an array's element, a menu and a ProgressBar.
+- **It's one and the same object all along.** `ObjPtr(f.Text1)` was the same before the unload and after the next load.
+- **One exception, for which there's no explanation:** a ProgressBar taken from a loaded form, in an Object. `t.Value` was **438** after
+  the unload, and nothing was loaded. With `t As ProgressBar` it loaded the form.
+
+**Two kinds of control aren't in the form when it comes back:**
+
+| `t` holds | `t.Text` after `Unload Form2` | The form |
+|---|---|---|
+| an element made with `Load Form2.Arr(5)` | **340** | loaded again |
+| a control made with `Controls.Add` | **735**, "The control is no longer usable because it has been removed from the controls collection" | not loaded |
+
+`TypeName(t)` is still `TextBox` for both.
+
+**A Font or a Picture** taken from the form or from a control goes on by itself, and loads nothing. **`f.Controls`** in a variable
+loads the form, as a control does.
+
+### After the form is set to Nothing as well
+
+`t` was set with the form in one of seven states, three of them loaded. Then came `Unload` and `Set ... = Nothing`, in either order, and `t.Text` or the like.
+For seven kinds of control, by the form's name, with `f As Form2` and with `f As Object`:
+
+| The form when `t` was set | Terminate | `t.Text` |
+|---|---|---|
+| loaded, by `Load`, by reading `Form2.Caption` or by `Show` | **not until `t` is let go** | loads the form again |
+| never loaded | at once | **91** or **364** |
+| loaded and unloaded again | at once | 91 or 364 |
+| never loaded, and loaded afterwards by `Load` | at once | 91 or 364 |
+| never loaded, and loaded afterwards by `t.Text` itself | at once | 91 or 364 |
+
+- **91 with `t As TextBox`, 364 with `Control`, `Object` or `Variant`.** An add-on control is 364 both ways, and so is `v = t`.
+- **A dead `t` isn't Nothing:** `t Is Nothing` is False. `TypeName(t)` is "Object", and 364 with `t As TextBox`. `TypeOf t Is TextBox`
+  is False.
+- **An array's element always counts as taken from a loaded form,** because naming one loads the form.
+- **What else holds the form:** the control in a Collection or in an array of Objects, `f.Controls`, a control found by `For Each`. With
+  two controls held, Terminate came when the second was let go. **`f.Text1.Font` doesn't hold it.**
+- **The form that comes back is the same instance:** its Public variable still had its value, through `t.Parent`.
+- **A form whose own Public variable holds its `Text1`** never terminated, as in the section above.
+
+**What this explains.** #8391 measured that a form whose variable takes its control in `Form_Initialize` does terminate, and had no
+reason for it. At that moment the form isn't loaded.
+
+**What this corrects.** The table under *The form's name is a predeclared, auto-instantiating variable* says that reaching a control
+loads the form. Its row read `Form2.Text1.Text`, and what loads it is `Text`. `Set t = Form2.Text1` by itself raised Initialize and
+no Load, as #8389 measured too.
+
+**HexIDE,** main at `c46a616b2` in the headless runner: `t.Text` gives the old control's text and loads nothing, and a write goes to
+the old control. 716 of the 2,164 rows and 230 of the 1,359 are as in VB6; 193 rows that show the form can't run there.
+
+## `Load` and `Unload` given what isn't a form (2026-12-29, `/make`, native and p-code, SP6)
+
+**The question.** What do `Load x` and `Unload x` do where `x` is Nothing, or holds something that's no form? A clean-up routine runs into
+it with `Unload f` after `Set f = Nothing`.
+
+**The probe.** 64 operands, each with `Load` and with `Unload`, in a procedure with an error handler, and one with `On Error Resume Next`. Native and p-code agreed on all 130 rows,
+and the two statements on every row but those of a control array's own element.
+
+| `x` | `Load x`, `Unload x` |
+|---|---|
+| **Nothing:** `Dim x As Form2`, `As Form`, `As MDIForm`, `As Object`, `As Control`, `As TextBox`, `As Collection` or `As StdFont`, never set; `x` after `Unload x` and `Set x = Nothing`; a Variant set to Nothing; `Nothing` written there; a function that gives it; an array's element; a Collection's item | **91** Object variable or With block variable not set |
+| **a Variant without an object:** Empty, a number, a text (also "Form2"), Null, an Error value, an array | **424** Object required |
+| **an object that's neither a form nor a control array's element:** a Collection, a class, a TextBox, a whole control array, `App`, `Screen`, `Forms`, a font | **361** Can't load or unload this object |
+| a class whose default member gives a form | **361,** so the default member doesn't count |
+| a control array's element that was drawn in the designer, by name or in an `Object` | `Load` **360** Object already loaded, `Unload` **362** Can't unload controls created at design time |
+| `Forms(99)`, an array's element that isn't there | **9** Subscript out of range |
+| a Collection's item that isn't there | **5** Invalid procedure call or argument |
+| `5` or `"Form2"` written there | compile error "Type mismatch" |
+| a form that was unloaded and is still held, or never loaded, or `Dim x As New Form2` | no error; `Load` raises Load, `Unload` nothing |
+
+- **The declared type doesn't matter.** `Dim x As Collection: Unload x` compiles, and is 91 like the others.
+- **`On Error Resume Next` goes on** with the next statement, and `Err` holds 91 and its text.
+
+**HexIDE,** main at `c46a616b2` in the headless runner: the 91s, 424s and 361s end the program there, but for `Load (x)` and `Unload (x)`, in brackets, which are 91. These end it too: `Load x`
+with a control array's first element in an `Object`, `Load Forms(99)`, and the item of a Collection that was declared
+`As New` and not used before. The operands VB6 doesn't compile weren't tried. The other rows are as in VB6.
+A form held in an array, a Variant's array or a Collection loads and unloads.

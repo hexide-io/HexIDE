@@ -716,6 +716,37 @@ public class RichTextBoxInputTests
         return (VBRichTextBox)type.Instantiate(instance);
     }
 
+    /// <summary>A name with a place in front of a # is only the name of a font that's missing. Avalonia looks for the place, and threw as it drew (#9242).</summary>
+    [AvaloniaTheory]
+    [InlineData("file:///C:/nope/x.ttf#Foo")]
+    [InlineData("avares://Nope/x.ttf#Foo")]
+    [InlineData("fonts:Nope#Foo")]
+    [InlineData("Arial, fonts:Nope#Foo")]
+    [InlineData("C# Font")]
+    [InlineData("/x#Foo")]
+    [InlineData("./x#Foo")]
+    [InlineData("Tahoma/#Foo")]
+    public void A_font_name_with_a_place_in_it_is_drawn_as_a_missing_font_is(string name)
+    {
+        var (box, missing) = (Showing(name), Showing("$Default"));
+        var window = new Window { Content = new Grid { Children = { missing, box } }, Width = 300, Height = 100 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Pixels(box).Should().Equal(Pixels(missing));
+        }
+        finally { window.Close(); }
+
+        static VBRichTextBox Showing(string font)
+        {
+            var box = SavedBox();
+            RichTextBoxMembers.TrySet(box, "TextRTF", new Vb6Value($@"{{\rtf1\ansi{{\fonttbl{{\f0 {font};}}}}\f0\fs24 Hello}}")).Should().BeTrue();
+            box.Document.Runs[0].Format.FontName.Should().Be(font);
+            return box;
+        }
+    }
+
     [AvaloniaFact]
     public void Saved_background_fills_the_box()
     {

@@ -67,12 +67,7 @@ internal sealed partial class VBUserControl
         if (RuntimeScale.TrySet(this, name, value) || FontMembers.TrySet(this, name, value))
             return;
         if (RuntimeDrawing.TrySet(this, name, value))
-        {
-            // Turned off, what's to be seen is Paint's again (measured).
-            if (name.Equals("AutoRedraw", StringComparison.OrdinalIgnoreCase) && containerEventsConnected)
-                PostPaint(all: true);
             return;
-        }
         switch (name.ToLowerInvariant())
         {
             case "extender": throw Extender.Refused("Assignment to Extender");
@@ -121,11 +116,10 @@ internal sealed partial class VBUserControl
             return Vb6Value.Nothing;
         if (RuntimeDrawing.IsMethod(name))
         {
-            var result = RuntimeDrawing.Call(this, name, args);
-            // The Paint it ran is the one that was still to come, too (measured).
+            // The Paint it runs is the one that was still to come, too. One that the handler asks for comes after it (measured).
             if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
                 (painted, paintAll) = (OwnSize, false);
-            return result;
+            return RuntimeDrawing.Call(this, name, args);
         }
         if (name.Equals("Size", StringComparison.OrdinalIgnoreCase) && args.Count == 2)
         {
@@ -282,6 +276,13 @@ internal sealed partial class VBUserControl
             if (more && painted.Width > 0 && painted.Height > 0 && RuntimePaint.Form(this) is { IsShown: true } && VBVisibility.Get(this))
                 RuntimePaint.Raise(this);
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>AutoRedraw went off with a drawing not shown yet, so what's to be seen is Paint's again.</summary>
+    internal void PaintOverKept()
+    {
+        if (containerEventsConnected)
+            PostPaint(all: true);
     }
 
     /// <summary>What the border takes on each side: 2 pixels, or 1 when Appearance is flat (measured).</summary>

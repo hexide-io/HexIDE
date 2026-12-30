@@ -793,6 +793,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// </remarks>
     public void CommitLayout()
     {
+        formDefinition?.NoteChange();
         FlushComponentsToModel();
         RefreshModified();
         if (formDefinition is not null)

@@ -547,6 +547,47 @@ build the VB6 IDE runs; a native-only row remains provisional until p-code has a
 and [native compiler switches](the-native-builds-hidden-switches-and-where-vb6exe-finds-c2-and-link.md).
 Add new findings to the subject file, and add a subject to the index when needed.
 
+### Before you write a page
+
+On 26 December 2026, 103 open pull requests with new pages were read against each other and against this folder. Thirty-three couldn't merge as they stood. Twenty-one contradicted
+something, in seventeen questions, and VB6 was asked all of them again. **In eight of the seventeen both sides were right, each under a condition that neither had named.** This folder was right
+against the new page in five, and had to change in two. In the last two, two open pages disagreed and one of them was mistaken. Seven of the pages were there twice. These rules come from that.
+
+**1. Look for the page that's there already.** Search this folder for the statement, the property and the error number, not only for your title. Search the open pull requests too:
+`gh pr list --state open --search "<the word>"`. If there's a page, add a section to it. Two pages on one question will answer it differently one day.
+
+**2. Name the condition your rule holds under.** These are the ones that decided the eight. If you didn't vary one that could matter, say so under *Not measured*:
+
+| Condition | An example where it decides |
+|---|---|
+| native code or p-code | `x = n + Bump(n)`: p-code takes the old `n`, native code the new one |
+| early or late bound | `ReadProperty(Null)` is 94 through `As PropertyBag` and 13 through `As Object` |
+| the type of each value: whole, floating, Currency, String, Variant | `a(F1) = F2` as p-code calls `F2` first, but not where the two are Doubles |
+| where the result goes | `Year(Null)` is Null in a Variant and error 94 in a Long |
+| how large the number is | `CLng("&H…")` past 32 bits is 6 up to 44 bits, and 13 from 45 on |
+| the size saved in the file | a Toolbar with captions at `Align` 0, saved 660 high, stays 660. Every other height is fitted to its buttons |
+| what was open or had run before | saving a form that loaded with errors asks for a name, but not if only its code window has been opened |
+| ByVal or ByRef, and the parameter's type | an object let go in a listener ends after the handler with `As K1`, and at the `Set` with `As Object` |
+
+**3. Give each row a fresh start.** Load the form again, or run the program again, before each key and each assignment. A probe that pressed Tab and then Shift+Tab on one form measured the second key on a form
+that the first had changed, and four of its rows were wrong.
+
+**4. Read `Err` and the value, both.** "Nothing happened" can be an error under `On Error Resume Next`. This folder said for two months that an MSFlexGrid ignores a setting out of range. It raises 380.
+
+**5. Write the rule no wider than its rows.** "Whatever its type" needs a row for each type, and "in every case" one for each case. [The marker below](#a-rule-names-the-row-that-tells-it-apart) is for this: if you can't name the row that
+rules out the nearest other rule, ask VB6 for that row now, while the probe is there.
+
+**6. When a measurement contradicts this folder, don't pick a side.** Find out first how the older one was asked: early or late bound, which build, which types, what ran before it. Then ask one program both ways, with
+the row that tells the two apart.
+- **If both hold,** write the condition into both places, in the same pull request.
+- **If the older one is wrong,** correct its sentence there, with the date, and keep what it said: "asked again on ...: this said ...". Don't delete its row. The next reader will have the same guess.
+- **If you can't tell,** say so in both, and leave the older sentence standing.
+
+**7. Say what it settles.** Search for "Not measured", "unmeasured" and "left open" on the page and its neighbours, and point from there to your section. If `docs/MISSING_LANGUAGE.md` says that something is unmeasured, and now it isn't,
+change that row as well.
+
+**8. Put a line in the [subject index](#subject-index),** beside the others of its page. Thirty of the 103 had none, and nothing in the build tells you. If the page is new, link it from the page a reader would look at first.
+
 ### A rule names the row that tells it apart
 
 A sentence that states a rule beyond its rows, with words such as "always", "never", "every", "any", "whatever"
@@ -615,6 +656,8 @@ added afterwards.
 - [A form-based game's runtime surface (2026-10-12)](a-form-based-games-runtime-surface.md#a-form-based-games-runtime-surface-2026-10-12)
 - [A form as an object: its names, its lifecycle and its predeclared instance (2026-10-14, #822)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance-2026-10-14-822)
 - [A form that goes while its variable holds one of its own controls (2026-12-24, #8378, `/make`, native and p-code, SP6)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#a-form-that-goes-while-its-variable-holds-one-of-its-own-controls-2026-12-24-8378-make-native-and-p-code-sp6)
+- [A variable that holds a control of an unloaded form (2026-12-29, #9237, #8391, `/make`, native and p-code, SP6)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#a-variable-that-holds-a-control-of-an-unloaded-form-2026-12-29-9237-8391-make-native-and-p-code-sp6)
+- [`Load` and `Unload` given what isn't a form (2026-12-29, `/make`, native and p-code, SP6)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#load-and-unload-given-what-isnt-a-form-2026-12-29-make-native-and-p-code-sp6)
 - [Assigning to a control property (2026-10-12, #768)](assigning-to-a-control-property.md#assigning-to-a-control-property-2026-10-12-768)
 - [What a palette colour paints as (2026-11-21, #786, SP6)](assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)
 - [Reading `Tag` back: a typed String early-bound, a Variant late-bound (2026-12-21, #7539, SP6)](assigning-to-a-control-property.md#reading-tag-back-a-typed-string-early-bound-a-variant-late-bound-2026-12-21-7539-sp6)
@@ -720,6 +763,7 @@ added afterwards.
 - [`Select Case` matching — the coercion rule (2026-09-03)](select-case-matching--the-coercion-rule.md#select-case-matching--the-coercion-rule-2026-09-03)
 - [When working out the value raises an error, under On Error Resume Next (2026-12-23, #8129, `/make`, native and p-code, SP6)](select-case-matching--the-coercion-rule.md#when-working-out-the-value-raises-an-error-under-on-error-resume-next-2026-12-23-8129-make-native-and-p-code-sp6)
 - [In-box constants: the library qualifier selects (2026-09-03)](in-box-constants-the-library-qualifier-selects.md#in-box-constants-the-library-qualifier-selects-2026-09-03)
+- [VBA's modules in front of a function: `Strings.Len`, `DateTime.Now` (2026-12-30, `/make`, native and p-code, SP6)](in-box-constants-the-library-qualifier-selects.md#vbas-modules-in-front-of-a-function-stringslen-datetimenow-2026-12-30-make-native-and-p-code-sp6)
 - [String literals: `""` is the only escape (2026-09-04)](string-literals--is-the-only-escape.md#string-literals--is-the-only-escape-2026-09-04)
 - [`Sub Main` as a startup object (2026-09-04, #210)](sub-main-as-a-startup-object.md#sub-main-as-a-startup-object-2026-09-04-210)
 - [What a `.vbp` tolerates, and the one key for a non-code file (2026-09-04)](what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file.md#what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file-2026-09-04)
@@ -1459,11 +1503,13 @@ added afterwards.
 - [Where a save puts a library control beside a project UserControl (2026-12-25, #6932, design-time, IDE, SP6)](a-usercontrols-own-properties-in-the-designer-and-the-files.md#where-a-save-puts-a-library-control-beside-a-project-usercontrol-2026-12-25-6932-design-time-ide-sp6)
 - [What VB6 writes for each of a UserControl's settings, and StandardSize's two sizes (2026-12-22, #7574, design-time, IDE, SP6)](a-usercontrols-own-properties-in-the-designer-and-the-files.md#what-vb6-writes-for-each-of-a-usercontrols-settings-and-standardsizes-two-sizes-2026-12-22-7574-design-time-ide-sp6)
 - [Its Font, scale, MouseIcon, Palette and PropertyPages lines (2026-12-25, #7574, IDE, SP6)](a-usercontrols-own-properties-in-the-designer-and-the-files.md#its-font-scale-mouseicon-palette-and-propertypages-lines-2026-12-25-7574-ide-sp6)
+- [A project or a UserControl renamed, with the control on a form (2026-12-30, design-time, IDE, SP6)](a-project-or-a-usercontrol-renamed-with-the-control-on-a-form.md#a-project-or-a-usercontrol-renamed-with-the-control-on-a-form-2026-12-30-design-time-ide-sp6)
 - [An InvisibleAtRuntime UserControl keeps its own properties on re-save (2026-12-08, #6564, IDE, SP6)](an-invisible-usercontrols-own-properties-on-re-save.md#an-invisibleatruntime-usercontrol-keeps-its-own-properties-on-re-save-2026-12-08-6564-ide-sp6)
 - [In-box controls: the ImageList (2026-10-26, #1083)](in-box-controls-the-imagelist.md#in-box-controls-the-imagelist-2026-10-26-1083)
 - [Conversions into the ImageList's properties, and keys that differ only in case (2026-12-22, #7588, SP6)](in-box-controls-the-imagelist.md#conversions-into-the-imagelists-properties-and-keys-that-differ-only-in-case-2026-12-22-7588-sp6)
 - [Strings, objects, sizes and pictures given to the ImageList, and the members it hasn't got (2026-12-22, #7700, SP6)](in-box-controls-the-imagelist.md#strings-objects-sizes-and-pictures-given-to-the-imagelist-and-the-members-it-hasnt-got-2026-12-22-7700-sp6)
 - [An ImageList with one of ImageWidth and ImageHeight set before its first picture (2026-12-26, SP6)](in-box-controls-the-imagelist.md#one-of-imagewidth-and-imageheight-set-before-the-first-picture-2026-12-26-sp6)
+- [Which pictures an ImageList takes in code, and where they can go (2026-12-26, #8962, `/make`, native and p-code, SP6)](in-box-controls-the-imagelist.md#which-pictures-an-imagelist-takes-in-code-and-where-they-can-go-2026-12-26-8962-make-native-and-p-code-sp6)
 - [In-box controls: the StatusBar (2026-10-26, #1087)](in-box-controls-the-statusbar.md#in-box-controls-the-statusbar-2026-10-26-1087)
 - [StatusBar: where the bar goes when an ordinary form is resized (2026-12-22, `/make`, native and p-code, SP6)](in-box-controls-the-statusbar.md#where-the-bar-goes-when-an-ordinary-form-is-resized-2026-12-22-make-native-and-p-code-sp6)
 - [StatusBar: Panels: argument counts, keys by case, conversions, Tag, Picture, a removed panel and lengths (2026-11-19, #4882)](in-box-controls-the-statusbar.md#panels-argument-counts-keys-by-case-conversions-tag-picture-a-removed-panel-and-lengths-2026-11-19-4882)
@@ -1471,6 +1517,7 @@ added afterwards.
 - [On a form that is minimized (2026-12-25, #7861, `/make`, native and p-code, SP6)](in-box-controls-the-statusbar.md#on-a-form-that-is-minimized-2026-12-25-7861-make-native-and-p-code-sp6)
 - [In-box controls: the 5.0 common controls beside the 6.0 ones (2026-12-27, #9059, native and p-code, SP6)](in-box-controls-the-5.0-common-controls.md#in-box-controls-the-50-common-controls-beside-the-60-ones-2026-12-27-9059-native-and-p-code-sp6)
 - [A StatusBar's Font on re-save: absent stays absent, and a block keeps its GUID (2026-12-08, #6554, IDE, SP6)](a-statusbars-font-on-re-save.md#a-statusbars-font-on-re-save-absent-stays-absent-and-a-block-keeps-its-guid-2026-12-08-6554-ide-sp6)
+- [An add-on control whose form has no `_ExtentX` and `_ExtentY` lines (2026-12-29, #9238, #9241, IDE and `/make`, SP6)](an-add-on-control-whose-form-has-no-extent-lines.md#an-add-on-control-whose-form-has-no-_extentx-and-_extenty-lines-2026-12-29-9238-9241-ide-and-make-sp6)
 - [In-box controls: the Toolbar (2026-10-26, #1088)](in-box-controls-the-toolbar.md#in-box-controls-the-toolbar-2026-10-26-1088)
 - [A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)](in-box-controls-the-toolbar.md#a-buttons-bag-in-another-order-2026-11-21-21-design-time-ide-sp6)
 - [Toolbar: A button's Image from other types, keys by case, and the Hot and Disabled lists (2026-11-16, #4147)](in-box-controls-the-toolbar.md#a-buttons-image-from-other-types-keys-by-case-and-the-hot-and-disabled-lists-2026-11-16-4147)
@@ -1505,6 +1552,10 @@ added afterwards.
 - [After a placeholder, and on a scale with an origin or a negative size (2026-12-22, #7717, `/make`, native and p-code, and IDE, SP6)](in-box-controls-the-toolbar.md#after-a-placeholder-and-on-a-scale-with-an-origin-or-a-negative-size-2026-12-22-7717-make-native-and-p-code-and-ide-sp6)
 - [One rule for a wrapped bar's rows, at more widths (2026-12-22, #7863, `/make`, native and p-code, SP6)](in-box-controls-the-toolbar.md#one-rule-for-a-wrapped-bars-rows-at-more-widths-2026-12-22-7863-make-native-and-p-code-sp6)
 - [A Toolbar inside a Frame or a PictureBox (2026-12-25, #7859, `/make`, native and p-code, SP6)](in-box-controls-the-toolbar.md#a-toolbar-inside-a-frame-or-a-picturebox-2026-12-25-7859-make-native-and-p-code-sp6)
+- [Which values the common controls take (2026-12-25, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#which-values-the-common-controls-take-2026-12-25-8913-make-native-and-p-code-sp6)
+- [The Tag of a node, a button, a panel and the like (2026-12-25, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#the-tag-of-a-node-a-button-a-panel-and-the-like-2026-12-25-8913-make-native-and-p-code-sp6)
+- [Where a ListItem's colour comes from, and how wide a column may be (2026-12-25, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#where-a-listitems-colour-comes-from-and-how-wide-a-column-may-be-2026-12-25-8913-make-native-and-p-code-sp6)
+- [An array given to a number or a String (2026-12-25, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#an-array-given-to-a-number-or-a-string-2026-12-25-8913-make-native-and-p-code-sp6)
 - [In-box controls: the ListView (2026-10-26, #1085)](in-box-controls-the-listview.md#in-box-controls-the-listview-2026-10-26-1085)
 - [The ListView's font: items, sub-items, headers and the label editor (2026-11-21, #2895, SP6)](in-box-controls-the-listview.md#the-font-items-sub-items-headers-and-the-label-editor-2026-11-21-2895-sp6)
 - [When a sorted list sorts, in full (2026-12-23, #8101, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#when-a-sorted-list-sorts-in-full-2026-12-23-8101-make-native-and-p-code-sp6)
@@ -1562,6 +1613,7 @@ added afterwards.
 - [View > Last Position (2026-11-21, #69, design-time, IDE, SP6)](view-last-position.md#view--last-position-2026-11-21-69-design-time-ide-sp6)
 - [A closed code window, and a run (2026-11-21, #69, SP6)](view-last-position.md#a-closed-code-window-and-a-run-2026-11-21-69-sp6)
 - [The rest of the edges, and the history's lifetime (2026-11-23, #69, SP6)](view-last-position.md#the-rest-of-the-edges-and-the-historys-lifetime-2026-11-23-69-sp6)
+- [What Ctrl+F4 and a window's × close in the IDE, and which window has the keyboard then (2026-12-30, #9251, SP6)](what-ctrlf4-and-a-windows-x-close-in-the-ide.md#what-ctrlf4-and-a-windows--close-in-the-ide-and-which-window-has-the-keyboard-then-2026-12-30-9251-sp6)
 - [Add Watch's Module and Procedure lists, for a property (2026-11-17, #4401)](a-watch-and-its-context.md#add-watchs-module-and-procedure-lists-for-a-property-2026-11-17-4401)
 - [A watch scoped to one accessor, and a watch on (All Modules) (2026-11-17, #4401, #4452)](a-watch-and-its-context.md#a-watch-scoped-to-one-accessor-and-a-watch-on-all-modules-2026-11-17-4401-4452)
 - [A watch scoped to another module, and the Watches window's row order (2026-11-17, #4481)](a-watch-and-its-context.md#a-watch-scoped-to-another-module-and-the-watches-windows-row-order-2026-11-17-4481)
@@ -1820,6 +1872,7 @@ added afterwards.
 - [A picture with pixels, `Contents(n)` out of range, and a bag after a failed write (2026-11-30, #4741)](a-propertybag-at-run-time.md#a-picture-with-pixels-contentsn-out-of-range-and-a-bag-after-a-failed-write-2026-11-30-4741)
 - [Arrays, other objects, more defaults, and font names (2026-12-25, #4741, `/make`, native and p-code, SP6)](a-propertybag-at-run-time.md#arrays-other-objects-more-defaults-and-font-names-2026-12-25-4741-make-native-and-p-code-sp6)
 - [`Set` of a control into a variable of another class (2026-11-18, #1563)](a-forms-controls-collection-and-typeof-on-a-control.md#set-of-a-control-into-a-variable-of-another-class-2026-11-18-1563)
+- [`Set` into an array's element of a control's or a form's type (2026-12-28, #9129, `/make`, native and p-code, SP6)](a-forms-controls-collection-and-typeof-on-a-control.md#set-into-an-arrays-element-of-a-controls-or-a-forms-type-2026-12-28-9129-make-native-and-p-code-sp6)
 - [A free-standing StdFont's assignments (2026-11-18)](a-controls-font-object.md#a-free-standing-stdfonts-assignments-2026-11-18)
 - [Every member written, on nine controls and a form, and `Set` to Nothing (2026-12-22, #7585, `/make`, native and p-code, SP6)](a-controls-font-object.md#every-member-written-on-nine-controls-and-a-form-and-set-to-nothing-2026-12-22-7585-make-native-and-p-code-sp6)
 - [A ListView's Font, written at run time (2026-12-22, #7585, `/make`, native and p-code, and IDE, SP6)](a-controls-font-object.md#a-listviews-font-written-at-run-time-2026-12-22-7585-make-native-and-p-code-and-ide-sp6)
@@ -1868,6 +1921,7 @@ added afterwards.
 - [The order a statement evaluates its parts in (2026-12-24, #8271)](the-order-a-statement-evaluates-its-parts-in.md#the-order-a-statement-evaluates-its-parts-in-2026-12-24-8271)
 - [An array reached through an object is a copy (2026-12-24, #7998, `/make`, native and p-code, SP6)](for-each-locks-its-array.md#an-array-reached-through-an-object-is-a-copy-2026-12-24-7998-make-native-and-p-code-sp6)
 - [A class or a form with the name of a library's Enum (2026-12-24, #7994, #8266, `/make`, native and p-code, SP6)](enums.md#a-class-or-a-form-with-the-name-of-a-librarys-enum-2026-12-24-7994-8266-make-native-and-p-code-sp6)
+- [Which words can be names, and for what (2026-12-28, #9148, #9149, `/make`, p-code, SP6)](which-words-can-be-names.md#which-words-can-be-names-and-for-what-2026-12-28-9148-9149-make-p-code-sp6)
 - [When an argument that calls nothing is read (2026-12-24, #8271, `/make`, native and p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#when-an-argument-that-calls-nothing-is-read-2026-12-24-8271-make-native-and-p-code-sp6)
 - [With Doubles, the leftmost part is evaluated last (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#with-doubles-the-leftmost-part-is-evaluated-last-2026-12-24-8271-make-p-code-sp6)
 - [A variable to the left of a call that changes it (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#a-variable-to-the-left-of-a-call-that-changes-it-2026-12-24-8271-make-p-code-sp6)
@@ -1982,6 +2036,7 @@ added afterwards.
 - [The order of the lines in a `.frm`, and the case of a form's name (2026-12-27, VB6's IDE, SP6)](the-order-of-the-lines-in-a-frm-and-the-case-of-a-forms-name.md#the-order-of-the-lines-in-a-frm-and-the-case-of-a-forms-name-2026-12-27-vb6s-ide-sp6)
 - [ListView: pictures, indexes, `FindItem`, removed items and the order of words (2026-12-28, #1085, `/make`, native and p-code, SP6)](listview-pictures-indexes-finditem-removed-items-and-the-order-of-words.md#listview-pictures-indexes-finditem-removed-items-and-the-order-of-words-2026-12-28-1085-make-native-and-p-code-sp6)
 - [A ListView's rows and places with pictures of any size, and after its ImageList is swapped (2026-12-28, #1085, `/make`, native and p-code, SP6)](a-listviews-rows-and-places-with-pictures-of-any-size.md#a-listviews-rows-and-places-with-pictures-of-any-size-and-after-its-imagelist-is-swapped-2026-12-28-1085-make-native-and-p-code-sp6)
+- [How a ListView scrolls: its bars, the keys, the wheel, `EnsureVisible`, and what `Top` and `HitTest` say then (2026-12-30, #9272, #1085, `/make`, native and p-code, SP6)](how-a-listview-scrolls-its-bars-the-keys-the-wheel-and-ensurevisible.md#how-a-listview-scrolls-its-bars-the-keys-the-wheel-ensurevisible-and-what-top-and-hittest-say-then-2026-12-30-9272-1085-make-native-and-p-code-sp6)
 - [A Change handler that writes the text back (2026-12-26, native code with real keys, both builds by SelText, SP6)](a-change-handler-that-writes-the-text-back.md#a-change-handler-that-writes-the-text-back-2026-12-26-native-code-with-real-keys-both-builds-by-seltext-sp6)
 - [MaskEdBox in code: any mask, a second mask, texts, prompts and `SelText` (2026-12-28, #1098, `/make`, native and p-code, SP6)](maskedbox-in-code-any-mask-prompts-and-seltext.md#maskedbox-in-code-any-mask-a-second-mask-texts-prompts-and-seltext-2026-12-28-1098-make-native-and-p-code-sp6)
 - [The financial functions with odd arguments: 27 values in every place (2026-12-28, #4883, `/make`, native and p-code, SP6)](the-financial-functions-with-odd-arguments.md#the-financial-functions-with-odd-arguments-27-values-in-every-place-2026-12-28-4883-make-native-and-p-code-sp6)
@@ -2012,3 +2067,8 @@ added afterwards.
 - [A table row of a RichTextBox has at most 32 cells (2026-12-29, `/make`, native and p-code, SP6)](a-table-row-of-a-richtextbox-has-at-most-32-cells.md#a-table-row-of-a-richtextbox-has-at-most-32-cells-2026-12-29-make-native-and-p-code-sp6)
 - [A default member that gives an object, where a value is wanted (2026-12-29, `/make`, native and p-code, SP6)](a-default-member-that-gives-an-object-where-a-value-is-wanted.md#a-default-member-that-gives-an-object-where-a-value-is-wanted-2026-12-29-make-native-and-p-code-sp6)
 - [The names an add-on control has, and every other is 438 (2026-12-29, `/make`, native and p-code, SP6)](the-names-an-add-on-control-has-and-every-other-is-438.md#the-names-an-add-on-control-has-and-every-other-is-438-2026-12-29-make-native-and-p-code-sp6)
+- [A Tag is a Variant, and it goes with the item, not with the control (2026-12-26, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#a-tag-is-a-variant-and-it-goes-with-the-item-not-with-the-control-2026-12-26-8913-make-native-and-p-code-sp6)
+- [The key of a Panel, a Tab and a Button (2026-12-26, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#the-key-of-a-panel-a-tab-and-a-button-2026-12-26-8913-make-native-and-p-code-sp6)
+- [How a length in twips is rounded (2026-12-26, #8913, `/make`, native and p-code, SP6)](which-values-the-common-controls-take.md#how-a-length-in-twips-is-rounded-2026-12-26-8913-make-native-and-p-code-sp6)
+- [A cursor that inverts, in an ImageList (2026-12-26, #8962, `/make`, native and p-code, SP6)](in-box-controls-the-imagelist.md#a-cursor-that-inverts-in-an-imagelist-2026-12-26-8962-make-native-and-p-code-sp6)
+- [A grid of one column with many rows, in a form file (2026-12-26, #8913, `/make`, native, SP6)](in-box-controls-the-msflexgrid.md#a-grid-of-one-column-with-many-rows-in-a-form-file-2026-12-26-8913-make-native-sp6)

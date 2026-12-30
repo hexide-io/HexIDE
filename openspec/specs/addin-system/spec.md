@@ -486,6 +486,12 @@ before the add-in asked for the documents: such a window SHALL move there once, 
 - **THEN** the saved layout has no entry for it
 - **AND** if a file was open when HexIDE closed, the status bar doesn't name its window as unavailable at the next start
 
+#### Scenario: A window taken back and registered again
+- **WHEN** an add-in takes back a window among the documents and registers it again in the same session
+- **THEN** it's back in the place it had, wherever the developer had put it, and among the documents behind the tab in front
+- **AND** the pane with the keyboard keeps it, and the document in use stays that, both when the window goes and when it comes back
+- **AND** if the window that goes had the keyboard, the tab in front gets it
+
 #### Scenario: Resetting with registered add-in tools
 - **WHEN** the developer resets the window layout with add-in tools registered
 - **THEN** open add-in tools return to the default right column

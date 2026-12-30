@@ -2,6 +2,7 @@ using HexIDE.Runtime.AvaloniaInterop;
 using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using HexIDE.IDE;
 using HexIDE.Runtime.Dialogs;
@@ -20,9 +21,16 @@ public class StandaloneStandardLib : IBasicStandardLibrary
     // window of the program was active then, and no key arrived until the next click (#9122).
     private Window Owner => ActiveWindow?.Invoke() is { IsVisible: true } active ? active : _parent;
 
+    // Avalonia has one clipboard and one list of screens for the whole process, on every platform. A window only hands them out, and a closed one hands out none. This
+    // window is the first form's, which has closed long before the program ends where that form is a splash or a login (#9253).
+    private readonly IClipboard? clipboard;
+    private readonly Screens? screens;
+
     public StandaloneStandardLib(Window parent, string fallbackTitle)
     {
         _parent = parent;
+        clipboard = parent.Clipboard;
+        screens = ((TopLevel)parent).Screens;
         OmittedTitleStandIn = fallbackTitle;
     }
 
@@ -93,11 +101,11 @@ public class StandaloneStandardLib : IBasicStandardLibrary
 
     public int DebugColumn => VBDebugConsole.Column;
 
-    public ITextClipboard Clipboard => new AvaloniaTextClipboard(() => _parent.Clipboard);
+    public ITextClipboard Clipboard => new AvaloniaTextClipboard(() => clipboard);
     public IVbSettingsStore Settings => VbSettingsStores.ForThisUser();
 
     private AvaloniaInterop.AvaloniaDisplay? display;
-    public IVbDisplay Display => display ??= new AvaloniaInterop.AvaloniaDisplay(() => _parent);
+    public IVbDisplay Display => display ??= new AvaloniaInterop.AvaloniaDisplay(() => screens);
 
     /// <summary>A CommonDialog's Open or Save As (#1084), as the platform's own picker over the program's window.</summary>
     public async Task<VbFileDialogAnswer?> ShowFileDialog(VbFileDialogRequest request)

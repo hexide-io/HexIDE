@@ -365,6 +365,12 @@ public partial class MainViewViewModel : ObservableObject
     /// </summary>
     internal event Action? RunFocusReturning;
 
+    /// <summary>
+    /// An add-in's window among the documents is about to come or go, and no person asked for it (#9235). If the panes are laid out again for that,
+    /// the pane with the keyboard gets it back.
+    /// </summary>
+    internal event Action? AddinWindowMoving;
+
     internal IDockable? FrontTab => documentDockService.ActiveTab;
 
     public class DockFactory : Factory
@@ -377,12 +383,18 @@ public partial class MainViewViewModel : ObservableObject
         /// </summary>
         internal bool ShowingUnasked { get; set; }
 
+        // While an add-in's window gets its place among the documents and nobody asked to see it: the pane in use stays that (#9235).
+        private bool placingUnasked;
+
+        // Dock makes a pane the one in use whenever one of its tabs comes to the front, and the document in use goes with it.
+        protected override bool ShouldFocusActiveDockable(IDockable dockable, IDock owner) => !placingUnasked && base.ShouldFocusActiveDockable(dockable, owner);
+
         /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
         internal Action<Window>? DressFloating { get; set; }
 
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
-            if (ShowingUnasked) return;
+            if (ShowingUnasked || placingUnasked) return;
             base.SetFocusedDockable(dock, dockable);
             KeyboardFocusRequested?.Invoke(dockable, reactivating);
         }
@@ -1338,11 +1350,12 @@ public partial class MainViewViewModel : ObservableObject
         // Dock writes back concrete proportions after the first render, so a NaN-proportioned dock
         // inserted into an already-laid-out stack gets squeezed to nothing. Give a runtime-inserted
         // dock the average of its (concrete) siblings so it appears at a fair size; null when the stack
-        // has no sized tool docks yet (a single auto dock fills the region).
+        // has no sized tool docks yet (a single auto dock fills the region). Panes somebody docked over or
+        // under each other stand in a stack of their own, which counts as one of them.
         private static double? FairProportion(IDock container)
         {
             var props = (container.VisibleDockables ?? new List<IDockable>())
-                .OfType<IToolDock>()
+                .Where(d => d is IToolDock || d is IProportionalDock && Find<IDocumentDock>(d, _ => true) is null)
                 .Select(d => d.Proportion)
                 .Where(p => !double.IsNaN(p) && p > 0)
                 .ToList();
@@ -1605,7 +1618,11 @@ public partial class MainViewViewModel : ObservableObject
             }
             tool.KeepSavedWidth = deferredTools.GetValueOrDefault(key)?.Proportion is not null;
             if (!deferredTools.TryGetValue(key, out var saved) || saved.Open)
-                PlaceTool(layout, tool, rightFallback: true, area, unasked: true);
+            {
+                placingUnasked = tool.ForDocuments && key != frontWhenSaved;
+                try { PlaceTool(layout, tool, rightFallback: true, area, unasked: true); }
+                finally { placingUnasked = false; }
+            }
             if (frontWhenSaved == key) frontWhenSaved = null;
         }
 
@@ -1669,9 +1686,24 @@ public partial class MainViewViewModel : ObservableObject
                 && (lastPlacements.GetValueOrDefault(key) ?? deferredTools.GetValueOrDefault(key)) is { } before && IsUnasked(before))
                 ForgetPlaceAtTheRight(key, before);
             var staysBehind = forDocuments && unasked && key != frontWhenSaved;
+            // A tab among the documents takes no other window's room, and a view that's built again loses the keyboard. So nothing else is touched.
+            void AddTab(IDocumentDock documents, int index)
+            {
+                documents.VisibleDockables!.Insert(index, tool);
+                InitDockable(tool, documents);
+                if (staysBehind && documents.ActiveDockable is not null) return;
+                documents.ActiveDockable = tool;
+                if (!unasked) FocusDockable(documents, tool);
+            }
             if (key != null && closedSlots.Remove(key, out var path) && path.Count > 0)
             {
                 var leaf = path[0];
+                if (forDocuments && leaf.Parent is IDocumentDock { VisibleDockables: { } tabs } home && FindContainer(layout, home) is not null)
+                {
+                    AddTab(home, Math.Min(leaf.Index, tabs.Count));
+                    LayoutChanged?.Invoke();
+                    return;
+                }
                 var inFront = staysBehind && leaf.Parent is IDocumentDock { ActiveDockable: { } tab } ? tab : null;
                 if (!ReferenceEquals(leaf.Child, tool))
                     path[0] = leaf with
@@ -1737,15 +1769,12 @@ public partial class MainViewViewModel : ObservableObject
                     var next = documents.VisibleDockables.FirstOrDefault(d =>
                         KeyOf(d) is { } k && savedOrders.GetValueOrDefault(k, int.MaxValue) > order);
                     var index = next != null ? documents.VisibleDockables.IndexOf(next) : documents.VisibleDockables.Count;
-                    documents.VisibleDockables.Insert(index, tool);
                     if (forDocuments)
                     {
-                        InitDockable(tool, documents);
-                        if (staysBehind && documents.ActiveDockable is not null) break;
-                        documents.ActiveDockable = tool;
-                        if (!unasked) FocusDockable(documents, tool);
+                        AddTab(documents, index);
                         break;
                     }
+                    documents.VisibleDockables.Insert(index, tool);
                     documents.ActiveDockable = tool;
                     InitDockable(tool, documents);
                     SetFocusedDockable(documents, tool);
@@ -1812,7 +1841,6 @@ public partial class MainViewViewModel : ObservableObject
                 }
             }
 
-            // A tab among the documents takes no other window's room, and a view that's built again loses the keyboard.
             if (!forDocuments || region != DockRegion.Document) RefreshLayout(layout);
             LayoutChanged?.Invoke();
         }
@@ -2066,7 +2094,11 @@ public partial class MainViewViewModel : ObservableObject
         addinToolWindowService.ShowRequested    += tool => OpenOrActivateTool(tool, true);
         addinToolWindowService.ToolUnregistered += tool =>
         {
-            if (IsToolInLayout(tool)) CloseTool(tool);
+            if (IsToolInLayout(tool))
+            {
+                if (tool.ForDocuments) AddinWindowMoving?.Invoke();
+                CloseTool(tool);
+            }
             documentDockService.RecentlyClosed?.Forget(tool);
         };
         this.windowManager = windowManager;
@@ -3450,6 +3482,7 @@ public partial class MainViewViewModel : ObservableObject
 
     private void RegisterAddinTool(AddinToolWindowViewModel tool)
     {
+        if (tool.ForDocuments) AddinWindowMoving?.Invoke();
         dockFactory.RegisterAddinTool(Layout, tool, documentDockService.FocusedArea);
         try { NamedLayouts.Migrate(manifest => DockFactory.MoveToDocuments(DockFactory.MigrateAddinKey(manifest, tool), tool)); }
         catch (Exception ex) { Log.Warning(ex, "Failed to migrate named panel layouts"); }
@@ -3758,8 +3791,9 @@ public partial class MainViewViewModel : ObservableObject
                       + (others.Count > 0 ? $"; {string.Join(", ", others)}" : "") + ".");
     }
 
-    internal bool IsToolInLayout(Tool tool) =>
-        FindDock<IDockable>(x => ReferenceEquals(x, tool)) is not null;
+    internal bool IsToolInLayout(Tool tool) => IsInLayout(tool);
+
+    internal bool IsInLayout(IDockable pane) => FindDock<IDockable>(x => ReferenceEquals(x, pane)) is not null;
 
     // The tool alone, as its tab's close button closes it: its dock goes only when it is left empty. Closing the dock
     // instead hid every tool tabbed beside it, once drags could put several in one (#2362).

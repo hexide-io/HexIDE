@@ -62,6 +62,7 @@ public sealed class WindowsRightsOnSaveTests : IDisposable
 
     // An entry for whoever owns the file, who may then not change its rights either.
     private const string OwnerMayRead = "D:P(A;;FR;;;OW)(A;;FR;;;BG)";
+    private const string MineButForTheOwner = "D:P(A;;FA;;;ME)(A;;FR;;;OW)(A;;FR;;;BG)";
     private const string OwnerMayOnlyLook = "D:P(A;;0x20000;;;OW)(A;;FA;;;SY)";
 
     private readonly string folder = Directory.CreateTempSubdirectory("hexide-rights-").FullName;
@@ -149,6 +150,7 @@ public sealed class WindowsRightsOnSaveTests : IDisposable
     [InlineData(ClosedToAll, false)]
     [InlineData(OwnerMayRead, false)]
     [InlineData(OwnerMayOnlyLook, false)]
+    [InlineData(MineButForTheOwner, false)]
     [InlineData(Closed, true)]
     [InlineData(ClosedButForGuests, true)]
     [InlineData(Mixed, true)]
@@ -160,6 +162,7 @@ public sealed class WindowsRightsOnSaveTests : IDisposable
     [InlineData(ClosedToAll, true)]
     [InlineData(OwnerMayRead, true)]
     [InlineData(OwnerMayOnlyLook, true)]
+    [InlineData(MineButForTheOwner, true)]
     public void A_file_with_rights_of_its_own_keeps_them_and_is_never_more_open(string sddl, bool marked)
     {
         var path = Make("Main.bas", sddl);
@@ -405,6 +408,27 @@ public sealed class WindowsRightsOnSaveTests : IDisposable
     }
 
     // As a virus scanner does with a new file. Its user has every right to it, so it isn't made another one.
+    // The refusal is about the file to be replaced. If the other program lets go right after it, the save mustn't have closed the new one.
+    [Theory(Skip = OnlyOnWindows, SkipUnless = nameof(OnWindows))]
+    [InlineData(Mixed)]
+    [InlineData(MixedWithDenied)]
+    [InlineData(ClosedButForGuests)]
+    public void A_move_refused_for_the_other_files_sake_leaves_the_new_ones_rights_alone(string sddl)
+    {
+        var old = Make("old.bas", sddl);
+        var permissions = FilePermissions.Of(old);
+        var made = Path.Combine(folder, "new.tmp");
+        FilePermissions.CreateNew(made, permissions, out var given).Dispose();
+        var before = Sddl(made);
+
+        using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            FluentActions.Invoking(() => FilePermissions.Move(made, old, given)).Should().Throw<UnauthorizedAccessException>();
+        Sddl(made).Should().Be(before);
+
+        FilePermissions.Move(made, old, given);
+        Rights(old).Closed.Should().Be(sddl == ClosedButForGuests);
+    }
+
     [Fact(Skip = OnlyOnWindows, SkipUnless = nameof(OnWindows))]
     public void A_new_file_that_another_program_holds_for_a_moment_stays_open_to_its_folder()
     {

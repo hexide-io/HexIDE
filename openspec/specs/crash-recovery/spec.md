@@ -149,9 +149,19 @@ never saved SHALL be offered at start, and SHALL restore as an unsaved project h
 Asked at start, the developer has no context for a saved project's work; asked on opening, the question sits next to
 its files. A never-saved project has nothing to open, so start is its only chance.
 
+Nothing about one of the project's documents SHALL keep the offer from coming (#9238).
+
 #### Scenario: Reopening the affected project
 - **WHEN** the project that was open during the crash is opened again
 - **THEN** the developer is offered the unsaved work from that run
+
+#### Scenario: One of its forms can't be written
+- **WHEN** that project has a form that HexIDE reads but can't write out again
+- **THEN** the developer is offered the unsaved work all the same, and the form is read-only
+
+#### Scenario: That form has been changed as well
+- **WHEN** such a form is changed in the Properties window, another document has unsaved work, and the IDE ends uncleanly
+- **THEN** the other document's work has been backed up, and is offered when the project is opened again
 
 #### Scenario: A never-saved project
 - **WHEN** the IDE ended uncleanly with work in a project that had never been saved, and it is started again

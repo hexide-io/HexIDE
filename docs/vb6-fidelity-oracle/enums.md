@@ -146,6 +146,8 @@ the same error now.
 
 ### Which keywords may name a label — measured word by word, because it is not derivable
 
+210 words in fourteen uses, labels among them, are in [Which words can be names](which-words-can-be-names.md).
+
 Thirty-three probes, prompted by a line-label defect and by a maintainer's recollection about `New`.
 
 **Usable as a name:** `Beep` `Reset` `Error` `Name` `Width` `Load` `Kill` `Time` `Mid`

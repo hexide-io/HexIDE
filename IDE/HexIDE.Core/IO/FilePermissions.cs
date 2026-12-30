@@ -85,11 +85,17 @@ internal static partial class FilePermissions
         }
         var complete = !NamesTheOwner(given);
         try { File.Move(from, to, overwrite: true); }
-        // Not found: File.Move asks for its attributes first, which neither the file nor its folder may show.
-        catch (Exception e) when (e is UnauthorizedAccessException or FileNotFoundException && OpenToThisUserAlone(from))
+        // Not found: File.Move asks for its attributes first, which neither the file nor its folder may show. Refused may be about the
+        // other file, as while another program holds it for a moment. Then this one's rights are left alone, and it's tried once more.
+        catch (Exception e) when (e is UnauthorizedAccessException or FileNotFoundException)
         {
+            if (!MayMove(from))
+            {
+                if (!OpenToThisUserAlone(from))
+                    throw;
+                complete = false;
+            }
             File.Move(from, to, overwrite: true);
-            complete = false;
         }
         if (!complete)
             GiveBack(to, given);

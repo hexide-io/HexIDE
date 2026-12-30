@@ -26,7 +26,7 @@ public enum UnfaithfulSaveCause
     /// <summary>SSTab children or page references cannot be modelled for designer edits (#2301).</summary>
     SSTabPageMetadata = 1 << 2,
 
-    /// <summary>A registered control whose faithful writer is not implemented yet.</summary>
+    /// <summary>A registered control whose faithful writer is not implemented yet, or a form that couldn't be written out when it had just been read (#9238).</summary>
     UnimplementedControlPersistence = 1 << 3,
 
     /// <summary>

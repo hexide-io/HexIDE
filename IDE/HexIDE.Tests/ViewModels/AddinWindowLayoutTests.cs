@@ -248,6 +248,50 @@ public class AddinWindowLayoutTests
         Saved(start.Save()).Should().Match<ToolLayoutState>(state => state.Open && state.Region == region && state.AskedForDocuments);
     }
 
+    /// <summary>Opened with its file, say: wherever it was saved, nobody asked to see it, so the code stays in use (#9235).</summary>
+    [Theory]
+    [InlineData(DockRegion.Left)]
+    [InlineData(DockRegion.Right)]
+    [InlineData(DockRegion.Bottom)]
+    [InlineData(DockRegion.Document)]
+    public void Registering_one_leaves_the_pane_in_use(DockRegion region)
+    {
+        var start = new Start(LayoutManifest.Default with
+        {
+            Tools = [.. LayoutManifest.Default.Tools, new ToolLayoutState(Key, true, region, 0, null) { AskedForDocuments = true }],
+        });
+        var code = start.OpenCode();
+        start.Factory.SetFocusedDockable(start.Documents, code);
+        var asked = new List<IDockable>();
+        start.Factory.KeyboardFocusRequested += (pane, _) => asked.Add(pane);
+
+        var tool = start.Register();
+
+        start.Root.FocusedDockable.Should().BeSameAs(code);
+        asked.Should().BeEmpty();
+        tool.Owner.Should().NotBeNull();
+    }
+
+    /// <summary>A tab takes no room, so a splitter that somebody moved while it was closed stays there, asked for or not (#9235).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Going_back_among_the_documents_it_leaves_the_others_their_room(bool shown)
+    {
+        var start = new Start();
+        var code = start.OpenCode();
+        var tool = start.Register();
+        start.Factory.CloseDockable(tool);
+        start.Factory.RightDock!.Proportion = 0.4;
+
+        if (shown) start.Show(tool);
+        else tool = start.Register();
+
+        start.Factory.RightDock!.Proportion.Should().Be(0.4);
+        start.Documents.VisibleDockables.Should().Equal(code, tool);
+        start.Documents.ActiveDockable.Should().BeSameAs(shown ? tool : code);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

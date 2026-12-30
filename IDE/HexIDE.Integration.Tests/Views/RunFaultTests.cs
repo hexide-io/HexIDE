@@ -280,6 +280,56 @@ public class RunFaultTests
         }
     }
 
+    // The one handler that doesn't end the run: its control stays unpainted, and the debugger has nothing to stop at (#9245). The second
+    // is a run-time error off Windows, where the debugger does stop, but not for a Paint.
+    [AvaloniaTheory]
+    [InlineData("AppActivate \"Notepad\"", "AppActivate")]
+    [InlineData("Debug.Print GetSysColor(16)", "Calling GetSysColor in user32 isn't implemented yet")]
+    public void A_controls_own_Paint_that_reaches_something_unimplemented_leaves_it_unpainted_and_the_run_goes_on(string line, string why)
+    {
+        var paint = "Attribute VB_Name = \"Dial\"\r\nPrivate Declare Function GetSysColor Lib \"user32\" (ByVal nIndex As Long) As Long\r\n"
+            + $"Private Sub UserControl_Paint()\r\n    Debug.Print \"painting\"\r\n    {line}\r\n"
+            + "    Debug.Print \"after\"\r\nEnd Sub\r\n";
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var registry = new Dictionary<string, HexIDE.Runtime.Components.ComponentBaseClass>();
+        var control = new FormDeserializer().Deserialize(project,
+            $"VERSION 5.00\r\nBegin VB.UserControl Dial \r\n   ClientHeight    =   600\r\n   ClientWidth     =   1200\r\nEnd\r\n{paint}", NullSink.Instance)!;
+        var module = new ModuleDefinition(project, "Dial", ModuleKind.UserControl);
+        module.UpdateCode(paint);
+        module.UpdateFormPart(control);
+        project.AddModule(module);
+        registry["P.Dial"] = HexIDE.Runtime.Components.UserControlComponentClass.ForModule("P.Dial", control, registry);
+        var form = new FormDeserializer().Deserialize(project, FormWithButton.Replace("End\r\nAttribute",
+            "   Begin P.Dial Dial1 \r\n      Height          =   600\r\n      Left            =   120\r\n      Top             =   900\r\n"
+            + "      Width           =   1200\r\n   End\r\nEnd\r\nAttribute"), NullSink.Instance, extraComponents: registry)!;
+        form.UpdateCode("Private Sub Command1_Click()\r\n    Debug.Print \"clicked\"\r\nEnd Sub\r\n");
+        project.AddForm(form);
+        var run = Build(project);
+        var paused = false;
+        run.Controller.Stopped += _ => paused = true;
+        var printed = Printed(out var sink);
+        VBDebugConsole.Output += sink;
+        try
+        {
+            var window = Start(run, printed);
+            Click(window);
+
+            printed.Where(line => line.StartsWith("HexIDE", StringComparison.Ordinal)).Should().ContainSingle()
+                .Which.Should().StartWith("HexIDE can't paint Dial yet, so it stays unpainted. Dial, line 10: ").And.Contain(why);
+            printed.Where(line => !line.StartsWith("HexIDE", StringComparison.Ordinal)).Distinct().Should().Equal("painting", "clicked");
+            run.StartFailed.Should().BeEmpty();
+            run.RunFailed.Should().BeEmpty();
+            paused.Should().BeFalse();
+            run.Controller.State.Should().Be(DebugState.Running);
+            run.Runner.IsRunning.Should().BeTrue();
+        }
+        finally
+        {
+            VBDebugConsole.Output -= sink;
+            run.Runner.EndProject();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("    Text1.Text = \"x\"\r\n    Debug.Print \"the click carried on\"\r\n")]
     // A joined single-line If tail gets no pause-gate per statement, so it needs its own abort check.

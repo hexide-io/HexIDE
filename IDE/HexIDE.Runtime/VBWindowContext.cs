@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using HexIDE.IDE;
 using HexIDE.Runtime.AvaloniaInterop;
 using System.Threading.Tasks;
 using HexIDE.Runtime.BuiltinControls;
@@ -1238,10 +1240,17 @@ public class VBWindowContext : IModuleExecutionRoot
                     finally { state.Free(slot); }
                 }
             }
+            // Many controls paint themselves with Windows' own calls. A picture HexIDE can't draw costs nobody a result, so it doesn't end
+            // the program, as what any other handler can't do does (#9245). A run-time error goes the way of every other.
+            async Task InvokePaint()
+            {
+                if (await interpreter.PaintAsFarAsItGoes(InvokeHandler) is { } missing)
+                    SayUnpainted(form.ClassDef, missing);
+            }
             if (statusBarLayout is not null)
-                await statusBarLayout.Resize(async () => await Dispatch(InvokeHandler) && !form.FormUnloaded);
+                await statusBarLayout.Resize(async () => await Dispatch(() => interpreter.RunOutsidePaint(InvokeHandler)) && !form.FormUnloaded);
             else
-                await Dispatch(InvokeHandler);
+                await Dispatch(name == RuntimePaint.OwnPaint ? InvokePaint : () => interpreter.RunOutsidePaint(InvokeHandler));
             if (coalescing == EventCoalescing.Timer)
                 TimerEventFinished?.Invoke(this);
         }
@@ -1258,6 +1267,19 @@ public class VBWindowContext : IModuleExecutionRoot
             key = $"{key ?? name} #{unloads}";
         // One handler at a time: at once if nothing runs or the running handler's own code raised it, else in turn (#766).
         Events.Raise(key ?? name, Work, coalescing, coalescing == EventCoalescing.Timer ? form : null);
+    }
+
+    // The classes of control that have been said to stay unpainted. A run makes its modules anew, so each run says it again.
+    private static readonly ConditionalWeakTable<ModuleInfo, object> Unpainted = new();
+
+    // On a line of its own in the Immediate window, once for each class of control. A made program has none, and says nothing.
+    private void SayUnpainted(ModuleInfo control, NotImplementedException missing)
+    {
+        if (!Unpainted.TryAdd(control, control))
+            return;
+        Log.Warning(missing, "{Control} stays unpainted", control.Name);
+        var at = ErrorLocation.Of(missing) is { } place ? $"{place.Module}, line {place.Line}: " : "";
+        standardLibrary.DebugWrite($"{(standardLibrary.DebugColumn > 0 ? "\r\n" : "")}HexIDE can't paint {control.Name} yet, so it stays unpainted. {at}{missing.Message}\r\n");
     }
 
     internal Task DispatchInput(Func<Task> work) => Dispatch(work);

@@ -165,6 +165,8 @@ included, as a CommandButton's does (#4829).
 - **VB6 keeps the extents it read until the control is sized.** A hand-written block whose extents disagreed with its
   Width and Height kept them through a save. A block with none got the control's default, 2646 by 1323 (100 by 50 px).
   Sizing a control then sets them from its new size.
+  Measured further on 2026-12-29: the kept pair is rounded to whole pixels, and it's the size the control is shown at. See
+  [An add-on control whose form has no extent lines](an-add-on-control-whose-form-has-no-extent-lines.md).
 - **A 5.0 control stays a 5.0 control.** It is written back as `ComctlLib.ProgressBar` with `_Version 327682`.
 - **Not measured: MouseIcon's position.** The probe's icon didn't load, so where VB6 writes MouseIcon among the control's
   own properties is unknown.

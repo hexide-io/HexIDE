@@ -20,8 +20,11 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages, I
     public override string ControlClassName => "SSTab";
     public override RuntimeLibrary Library => ControlLibraries.TabDlg;
     public override (int Width, int Height) AddedSize => (1845, 750);
-    public override (int X, int Y) DefaultExtent =>
-        throw new NotImplementedException("SSTab extents without a saved basis are not measured");
+    public override (int X, int Y) DefaultExtent => (2646, 873);
+
+    /// <inheritdoc/>
+    public override (int X, int Y) ExtentsToWrite(ComponentInstance instance, int? readX, int? readY) =>
+        readX is null || readY is null ? SizeExtents(instance) : base.ExtentsToWrite(instance, readX, readY);
     public override IReadOnlyList<InBoxMember> Members { get; } =
         new[] { "Tab", "Tabs", "TabsPerRow", "Rows", "Caption", "TabCaption", "TabEnabled", "TabVisible",
                 "Style", "TabOrientation", "TabHeight", "TabMaxWidth", "WordWrap", "ShowFocusRect", "Enabled", "Picture", "TabPicture" }

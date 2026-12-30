@@ -572,6 +572,39 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     /// <summary>
+    /// Runs a control's own Paint handler. Something in it that HexIDE can't do yet ends that handler alone, and comes back as the answer:
+    /// the program isn't over, so what it lets go of afterwards still terminates (#9245).
+    /// </summary>
+    internal async Task<NotImplementedException?> PaintAsFarAsItGoes(Func<Task> handler)
+    {
+        var (over, outside) = (unimplementedFault, painting);
+        painting = true;
+        try
+        {
+            await handler();
+            return null;
+        }
+        catch (NotImplementedException missing)
+        {
+            unimplementedFault = over;
+            return missing;
+        }
+        finally { painting = outside; }
+    }
+
+    // A control's own Paint is what runs, and not an event that came up inside it.
+    private bool painting;
+
+    /// <summary>Runs any other event's handler, which can come up while a Paint runs: at a DoEvents, or as the Paint gives a new size.</summary>
+    internal async Task RunOutsidePaint(Func<Task> handler)
+    {
+        var outside = painting;
+        painting = false;
+        try { await handler(); }
+        finally { painting = outside; }
+    }
+
+    /// <summary>
     /// Raised when a program reaches <c>End</c>, so whoever owns the run ends it: closes its forms, and stops the walks
     /// of any other interpreter in the run. Static, as <see cref="VBWindowContext.Faulted"/> is, because a run's
     /// interpreters are built in more than one place; an owner listens only while its run is live.
@@ -2763,7 +2796,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (NamedArguments.Any(args))
                 await ArrangeProcedureArguments(proc, args);
             // ResolveCallArgs has already evaluated positional arguments, retaining their ByRef targets (#4820).
-            if (!proc.HasMissingDeclareLibrary)
+            // Off Windows it's error 53, for the program to handle. In a control's own Paint one that nothing handles is the same as on
+            // Windows: said here, before the debugger halts at it, it leaves the control unpainted and the program running (#9245).
+            if (!proc.HasMissingDeclareLibrary || painting && !StatementExecutor.AnyTraps(activationStack))
             {
                 var name = proc.DeclareAlias is { } alias ? $"{proc.Name} (Alias {alias})" : proc.Name;
                 throw new NotImplementedException($"Calling {name} in {library} isn't implemented yet: HexIDE doesn't call native code (#6383)");

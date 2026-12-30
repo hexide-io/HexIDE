@@ -248,14 +248,14 @@ such a control can't open. [What HexIDE runs](docs/MISSING_LANGUAGE.md) lists th
 
 **File → Make**, with your project's name behind it in the menu, writes your project out as a program that runs without HexIDE,
 and without .NET. The program is for the kind of computer you make it on: a Windows program on Windows, and so on. Make asks
-where to put it and what to call it. Choose its final name there, because a renamed program doesn't start
-([#8319](https://github.com/hexide-io/HexIDE/issues/8319)).
+where to put it and what to call it.
 
 **Make writes two files, and the program needs both.** For `Book.exe` they are `Book.exe`, a copy of the runner that comes
 with HexIDE, and `Book.dll`, which holds your project. On Linux and the Mac the program has no ending: `Book` and
 `Book.dll`. Make says nothing when it's done ([#8777](https://github.com/hexide-io/HexIDE/issues/8777)): look in the folder
-you chose. Copy them together, and keep both names. In VB6 the `.exe` was enough, and could have any name. A program made
-with VB6's own compiler is still a single `.exe`.
+you chose. Copy them together, and if you rename one, give the other the same name
+([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). In VB6 the `.exe` was enough. A program made with VB6's own compiler
+is still a single `.exe`.
 
 **The program carries your source.** `Book.dll` is a zip archive of your forms and modules, as text. Anybody you give the
 program to can open it and read them, so don't put passwords or keys in the code. A program made with VB6's own compiler

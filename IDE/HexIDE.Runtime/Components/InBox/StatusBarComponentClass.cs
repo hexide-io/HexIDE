@@ -42,7 +42,11 @@ public sealed class StatusBarComponentClass : InBoxComponentClass, IDesignerAdde
     /// <summary>VB6's toolbox double-click: the form's full width, 25 pixels high, centred on a whole pixel (#1087).</summary>
     public DesignerBounds? AddedBounds(double formWidth, double formHeight) =>
         new DesignerBounds(0, Math.Floor((formHeight - 25) / 2), formWidth, 25);
-    public override (int X, int Y) DefaultExtent => throw new NotImplementedException("StatusBar file persistence is deferred to #1087 part C");
+    public override (int X, int Y) DefaultExtent => (2646, 1323);
+
+    /// <inheritdoc/>
+    public override (int X, int Y) ExtentsToWrite(ComponentInstance instance, int? readX, int? readY) =>
+        readX is null || readY is null ? SizeExtents(instance) : base.ExtentsToWrite(instance, readX, readY);
 
     public override IReadOnlyList<InBoxMember> Members { get; } =
     [

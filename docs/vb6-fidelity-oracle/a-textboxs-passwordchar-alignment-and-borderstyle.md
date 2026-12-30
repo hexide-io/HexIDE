@@ -79,8 +79,10 @@ A form saved with `PasswordChar = "ab"` doesn't load, and `/make` stops.
 | `BorderStyle = 0`, `1`, `"0"` | none | the number, an Integer |
 | `BorderStyle = 2`, `-1`, `1.5`, `True` | 380 | as before |
 
-- **A new `Alignment` makes the box anew.** `hWnd` is another one afterwards, the text stays, and the selection goes to 0. A box with one line raises
-  `Change`, though its text is the same, and one with `MultiLine` True doesn't.
+- **A new `Alignment` makes the box anew,** with the text that the form was saved with, and then gives it back the one it had. `hWnd` is another one
+  afterwards, and the selection goes to 0. A box with one line raises `Change` for the saved text, while `Text` reads as that, and once more if the
+  one it had is another. With `MultiLine` True only the second is raised.
+- **With `MultiLine` True and `Alignment` 1 or 2** the lines always wrap, and a horizontal scroll bar is gone until `Alignment` is 0 again.
 - **The `Alignment` it has already** does nothing: the window and the selection stay, and there's no `Change`.
 - **Setting `BorderStyle` keeps the window,** and raises no `Change`. The height stays 285 twips.
 - **Neither raises `GotFocus` or `LostFocus`** when the box has the focus.
