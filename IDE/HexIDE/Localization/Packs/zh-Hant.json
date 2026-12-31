@@ -680,6 +680,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "無法對 {0} 套用重新命名。",
     "Str.CodeEditor.Msg.RenameStaleVersion": "無法重新命名 {0}：版本已過期。請重試。",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "無法重新命名 {0}：有未儲存的變更。請儲存後重試。",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} 沒有開啟的視窗，因此語言伺服器可能以其他編碼讀取了它。請開啟後重試。",
     "Str.CodeEditor.Msg.RenamedInModules": "已在 {0} 個模組中重新命名",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "無法在此行設定中斷點",
     "Str.CodeEditor.Msg.NoWatchExpression": "未選取監看運算式",

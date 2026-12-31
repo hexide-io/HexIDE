@@ -28,6 +28,11 @@ public class ProjectSerializer
         _                     => throw new ArgumentOutOfRangeException(nameof(type), type, null)
     };
 
+    // What a designer file will hold, which for one that HexIDE can't write is what it holds now.
+    private static string InItsFile(FormDefinition designer, string code, string path) =>
+        designer is { CanSaveFaithfully: false, DesignerText: { } asRead } ? asRead + code
+            : new FormSerializer().Serialize(designer, code, Path.GetFileName(path)).frmText;
+
     /// <param name="pathOf">
     /// Where a form or module will be when this text is written, for a caller checking a save before it moves
     /// anything; null for a member staying where it is. Without it, each member is named where it is now.
@@ -116,7 +121,7 @@ public class ProjectSerializer
             AddKnownLine($"{SerializedProject.FormKey}={relativePath}");
             if (form.TextEncoding == Vb6TextEncoding.Utf8 &&
                 ProjectEncodingRecords.NeedsRecord(form.TextEncoding,
-                    new FormSerializer().Serialize(form, Path.GetFileName(formPath)).frmText))
+                    InItsFile(form, form.Code, formPath)))
                 encodingPaths.Add(relativePath);
         }
 
@@ -128,7 +133,7 @@ public class ProjectSerializer
             if (module.TextEncoding == Vb6TextEncoding.Utf8)
             {
                 var text = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is { } designer
-                    ? new FormSerializer().Serialize(designer, module.Code, Path.GetFileName(modulePath)).frmText
+                    ? InItsFile(designer, module.Code, modulePath)
                     : ModuleFileFormat.ToFileContent(module.Code, module.Name, module.Kind, module.OriginalHeader);
                 if (ProjectEncodingRecords.NeedsRecord(module.TextEncoding, text))
                     encodingPaths.Add(relativePath);

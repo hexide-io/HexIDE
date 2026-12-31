@@ -57,6 +57,8 @@ public class WorkspaceRenameTests : IDisposable
         localization.GetString("Str.CodeEditor.Msg.RenameStaleVersion").Returns("Cannot rename {0}: stale version. Try again.");
         localization.GetString("Str.CodeEditor.Msg.RenameUnsavedChanges").Returns("Cannot rename {0}: unsaved changes. Save and try again.");
         localization.GetString("Str.CodeEditor.Msg.RenamedInModules").Returns("Renamed in {0} modules");
+        localization.GetString("Str.CodeEditor.Msg.ClosedInAnotherEncoding").Returns("{0} may be read in another encoding. Open it and try again.");
+        localization.GetString("Str.CodeEditor.QuickFix.Refused").Returns("Edit refused: {0}");
     }
 
     private CodeEditorViewModel NewEditor() => new(
@@ -101,6 +103,111 @@ public class WorkspaceRenameTests : IDisposable
         var b = Open(second);
         (await Answer(a, new(DocumentChanges: [new(new(UriOf(second), 99), [Rename(b)])])))
             .Should().Be("Cannot rename Module2: stale version. Try again.");
+    }
+
+    private const string InAnotherEncoding = "Module2 may be read in another encoding. Open it and try again.";
+
+    /// <summary>
+    /// The second module, closed, as HexIDE reads its file, and a server's edit of the last <paramref name="name"/> in the line. The server was never sent it and
+    /// has read the file as UTF-8.
+    /// </summary>
+    private TextEdit Closed(string line, string name, string newText, int savedIn, int hostCodePage = 1252)
+    {
+        var bytes = Vb6TextFile.Encode($"Public Sub Other()\r\n{line}\r\nEnd Sub\r\n", new Vb6TextEncoding(savedIn));
+        second.UpdateCode(Vb6TextFile.ReadDocument(bytes, ansi: new Vb6TextEncoding(hostCodePage)).Text);
+        var asUtf8 = System.Text.Encoding.UTF8.GetString(bytes).Split("\r\n")[1];
+        // A closed member's text begins with its one-line header, so the code's second line is the third.
+        var at = asUtf8.LastIndexOf(name, StringComparison.Ordinal);
+        return new(new(new(2, at), new(2, at + name.Length)), newText);
+    }
+
+    /// <summary>
+    /// One accented letter in UTF-8 without a byte-order mark is two to HexIDE, which reads the host's code page, and in Shift-JIS it's the other way round. The first
+    /// module could be changed, and nothing of the answer is.
+    /// In three rows the shifted place holds just another name, or just the end or the start of a longer one.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("    Debug.Print \"déjà vu\": Greet", 65001, 1252)]
+    [InlineData("    Debug.Print \"é\": Greet", 65001, 1252)]
+    [InlineData("    Debug.Print \"ééééééé\": Other: Greet", 65001, 1252)]
+    [InlineData("    Debug.Print \"ééééééé\": MyGreet: Greet", 65001, 1252)]
+    [InlineData("    Debug.Print \"éééééééééé\": Greeting: Greet", 65001, 1252)]
+    [InlineData("    Debug.Print \"日本\": Greet", 932, 932)]
+    [InlineData("    Debug.Print \"日本\": Greet: Exit Sub", 932, 932)]
+    public async Task AClosedModuleThatTheServerReadsInAnotherEncodingIsRefusedWhole(string line, int savedIn, int hostCodePage)
+    {
+        var a = Open(first);
+        var edit = Closed(line, "Greet", "Welcome", savedIn, hostCodePage);
+        var (firstText, secondCode) = (a.Document.Text, second.Code);
+        dock.ClearReceivedCalls();
+
+        (await Answer(a, new(new() { [UriOf(first)] = [Rename(a)], [UriOf(second)] = [edit] }))).Should().Be(InAnotherEncoding);
+
+        (a.Document.Text, second.Code).Should().Be((firstText, secondCode));
+        dock.DidNotReceive().OpenDocument(Arg.Any<BaseEditorWindowViewModel>());
+    }
+
+    /// <summary>
+    /// What the name's place holds says it, whatever else is in the line. The person can have asked on a longer name than the server changes, as on an event's procedure or
+    /// an interface's, or on a shorter one.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("    Greet", "Greet", "Greet")]
+    [InlineData("    greet", "greet", "Greet")]
+    [InlineData("    Debug.Print \"plain\": Greet", "Greet", "Greet")]
+    [InlineData("    Debug.Print \"Ключ\": Greet", "Greet", "Greet")]
+    [InlineData("Private Sub IShape_Draw()", "Draw()", "IShape_Draw")]
+    [InlineData("    IShape_Draw", "Draw", "IShape_Draw")]
+    [InlineData("    IShape_Draw", "IShape_Draw", "Draw")]
+    [InlineData("    x = [My Name]", "[My Name]", "Name")]
+    public async Task AClosedModuleIsRenamedWhereThePlaceHoldsTheName(string line, string place, string askedOn)
+    {
+        var a = Open(first);
+        // Letters above U+00FF make HexIDE read the file as UTF-8 as well.
+        var edit = Closed(line, place, "Welcome", 65001);
+        if (place.EndsWith("()"))
+            edit = edit with { Range = edit.Range with { End = edit.Range.End with { Character = edit.Range.End.Character - 2 } } };
+
+        a.ApplyRename(new WorkspaceEdit(new() { [UriOf(second)] = [edit] }), askedOn).Should().BeNull();
+
+        windows.OfType<CodeEditorViewModel>().Single(w => w.ModuleDefinition == second).Document.Text.Should().Contain("Welcome");
+    }
+
+    /// <summary>A quick fix or a server's own edit has no old name to look for.</summary>
+    [AvaloniaTheory]
+    [InlineData("    Greet", true)]
+    [InlineData("    Debug.Print \"plain\": Greet", true)]
+    [InlineData("    Debug.Print \"déjà vu\": Greet", false)]
+    [InlineData("    Debug.Print \"é\": Greet", false)]
+    public void AnotherEditOfAClosedModuleNeedsALineThatIsAsciiSoFar(string line, bool isMade)
+    {
+        var a = Open(first);
+        var edit = Closed(line, "Greet", "Welcome", 65001);
+        var code = second.Code;
+
+        var refusal = a.ApplyRename(new WorkspaceEdit(new() { [UriOf(second)] = [edit] }), "", codeAction: true);
+
+        refusal.Should().Be(isMade ? null : InAnotherEncoding);
+        if (!isMade) second.Code.Should().Be(code);
+        windows.OfType<CodeEditorViewModel>().Any(w => w.ModuleDefinition == second).Should().Be(isMade);
+    }
+
+    /// <summary>What was sent is compared as before, and the server's columns are for that.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AModuleThatTheServerWasSentIsChangedAfterAnAccentedLetter(bool codeAction)
+    {
+        var a = Open(first);
+        Closed("    Debug.Print \"déjà vu\": Greet", "Greet", "Welcome", 65001);
+        var b = Open(second);
+        var line = b.Document.GetText(b.Document.GetLineByNumber(3));
+        var at = line.IndexOf("Greet", StringComparison.Ordinal);
+
+        a.ApplyRename(new WorkspaceEdit(new() { [UriOf(second)] = [new(new(new(2, at), new(2, at + 5)), "Welcome")] }), codeAction ? "" : "Greet",
+            _ => new RenameDocumentSnapshot(1, b.Document.Text), codeAction).Should().BeNull();
+
+        b.Document.GetText(b.Document.GetLineByNumber(3)).Should().Be(line.Replace("Greet", "Welcome"));
     }
 
     [AvaloniaFact]

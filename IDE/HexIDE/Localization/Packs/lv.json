@@ -638,6 +638,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Nevar piemērot pārdēvēšanu dokumentam {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nevar pārdēvēt {0}: versija ir novecojusi. Mēģiniet vēlreiz.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nevar pārdēvēt {0}: ir nesaglabātas izmaiņas. Saglabājiet un mēģiniet vēlreiz.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} nav atvērta loga, tāpēc valodas serveris to var būt nolasījis citā kodējumā. Atveriet to un mēģiniet vēlreiz.",
     "Str.CodeEditor.Msg.RenamedInModules": "Pārdēvēts {0} moduļos",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Šajā rindā nevar iestatīt pārtraukumpunktu",
     "Str.CodeEditor.Msg.NoWatchExpression": "Nav atlasīta novērojamā izteiksme",

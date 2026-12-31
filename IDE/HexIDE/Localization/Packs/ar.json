@@ -685,6 +685,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "تعذر تطبيق إعادة التسمية على {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "تعذرت إعادة تسمية {0}: الإصدار قديم. حاول مرة أخرى.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "تعذرت إعادة تسمية {0}: توجد تغييرات غير محفوظة. احفظ ثم حاول مرة أخرى.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "لا توجد نافذة مفتوحة لـ {0}، لذا ربما قرأه خادم اللغة بترميز آخر. افتحه وحاول مرة أخرى.",
     "Str.CodeEditor.Msg.RenamedInModules": "أُعيدت التسمية في {0} وحدات",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "لا يمكن وضع نقطة توقف في هذا السطر",
     "Str.CodeEditor.Msg.NoWatchExpression": "لم يتم تحديد تعبير مراقبة",

@@ -641,6 +641,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Не удалось применить переименование к {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Невозможно переименовать {0}: версия устарела. Повторите попытку.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Невозможно переименовать {0}: есть несохранённые изменения. Сохраните и повторите попытку.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "Для {0} нет открытого окна, поэтому языковой сервер мог прочитать его в другой кодировке. Откройте его и повторите попытку.",
     "Str.CodeEditor.Msg.RenamedInModules": "Переименовано в {0} модулях",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "На этой строке нельзя установить точку останова",
     "Str.CodeEditor.Msg.NoWatchExpression": "Контрольное выражение не выбрано",

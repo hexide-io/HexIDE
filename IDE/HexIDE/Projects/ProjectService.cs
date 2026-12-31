@@ -3378,7 +3378,8 @@ public partial class ProjectService : IProjectService
 
     /// <summary>Why a Make refused the forms and modules banked for <see cref="ReportRefusedSaves"/>, for its outcome.</summary>
     private string Unfaithful() =>
-        $"{HexIDE.IDE.Distribution.DisplayName} can't write {string.Join(", ", refusedThisSave)} as they were read, so nothing was written";
+        $"{HexIDE.IDE.Distribution.DisplayName} can't write {string.Join(", ", refusedThisSave.Select(name =>
+            refusedWithReason.TryGetValue(name, out var why) ? $"{name} ({why})" : name))} as they were read, so nothing was written";
 
     /// <summary>
     /// Whether <paramref name="project"/> holds no code from outside this computer that hasn't been allowed, or the developer

@@ -154,7 +154,7 @@
                 BorderBrush="{DynamicResource WarningBannerBorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="8,5">
-            <Panel>
+            <StackPanel>
                 <TextBlock Text="{DynamicResource Str.Designer.ReadOnly.Banner}"
                            IsVisible="{CompiledBinding !IsReadByAddin}"
                            Foreground="{DynamicResource WarningBannerForegroundBrush}"
@@ -163,7 +163,12 @@
                            IsVisible="{CompiledBinding IsReadByAddin}"
                            Foreground="{DynamicResource WarningBannerForegroundBrush}"
                            TextWrapping="Wrap" />
-            </Panel>
+                <TextBlock x:Name="WhyReadOnlyText"
+                           Text="{CompiledBinding WhyReadOnly}"
+                           IsVisible="{CompiledBinding WhyReadOnly, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{DynamicResource WarningBannerForegroundBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
         </Border>
         <Panel Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
                ClipToBounds="True"

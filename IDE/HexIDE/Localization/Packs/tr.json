@@ -641,6 +641,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "{0} için yeniden adlandırma uygulanamıyor.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} yeniden adlandırılamıyor: sürüm eski. Yeniden deneyin.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} yeniden adlandırılamıyor: kaydedilmemiş değişiklikler var. Kaydedip yeniden deneyin.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} için açık pencere yok, bu yüzden dil sunucusu onu başka bir kodlamayla okumuş olabilir. Açıp yeniden deneyin.",
     "Str.CodeEditor.Msg.RenamedInModules": "{0} modülde yeniden adlandırıldı",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Bu satıra kesme noktası konamaz",
     "Str.CodeEditor.Msg.NoWatchExpression": "Seçili izleme ifadesi yok",

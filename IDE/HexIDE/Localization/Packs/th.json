@@ -599,6 +599,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "ไม่สามารถใช้การเปลี่ยนชื่อกับ {0} ได้",
     "Str.CodeEditor.Msg.RenameStaleVersion": "ไม่สามารถเปลี่ยนชื่อ {0} ได้: เวอร์ชันล้าสมัย ลองอีกครั้ง",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "ไม่สามารถเปลี่ยนชื่อ {0} ได้: มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก บันทึกแล้วลองอีกครั้ง",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} ไม่มีหน้าต่างที่เปิดอยู่ เซิร์ฟเวอร์ภาษาจึงอาจอ่านด้วยการเข้ารหัสอื่น เปิดแล้วลองอีกครั้ง",
     "Str.CodeEditor.Msg.RenamedInModules": "เปลี่ยนชื่อใน {0} โมดูลแล้ว",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "ไม่สามารถตั้งจุดหยุดในบรรทัดนี้ได้",
     "Str.CodeEditor.Msg.NoWatchExpression": "ไม่ได้เลือกนิพจน์ที่จะเฝ้าดู",

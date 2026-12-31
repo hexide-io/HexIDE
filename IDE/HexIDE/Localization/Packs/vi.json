@@ -641,6 +641,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Không thể áp dụng đổi tên cho {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Không thể đổi tên {0}: phiên bản đã cũ. Hãy thử lại.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Không thể đổi tên {0}: có thay đổi chưa lưu. Hãy lưu rồi thử lại.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} không có cửa sổ nào đang mở, nên máy chủ ngôn ngữ có thể đã đọc nó bằng bảng mã khác. Hãy mở rồi thử lại.",
     "Str.CodeEditor.Msg.RenamedInModules": "Đã đổi tên trong {0} mô-đun",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Không thể đặt điểm ngắt ở dòng này",
     "Str.CodeEditor.Msg.NoWatchExpression": "Chưa chọn biểu thức theo dõi",

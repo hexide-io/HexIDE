@@ -719,6 +719,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "{0} に名前の変更を適用できません。",
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} の名前を変更できません。バージョンが古くなっています。もう一度お試しください。",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} の名前を変更できません。未保存の変更があります。保存してからもう一度お試しください。",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} のウィンドウが開いていないため、言語サーバーが別の文字コードで読み込んだ可能性があります。開いてからもう一度お試しください。",
     "Str.CodeEditor.Msg.RenamedInModules": "{0} 個のモジュールで名前を変更しました",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "この行にはブレークポイントを設定できません",
     "Str.CodeEditor.Msg.NoWatchExpression": "ウォッチ式が選択されていません",

@@ -787,6 +787,8 @@ public class FormSerializer
     private static void WriteOwnProperties(VbFrmFormatSerializer vb, ComponentInstance instance, InBoxComponentClass inBox,
         CompanionCitations citations, VBFont? formFont)
     {
+        if (LostTexts.WhyNotWritten(instance) is { } lost)
+            throw new NotImplementedException(lost);
         if (inBox is ListViewComponentClass)
         {
             WriteListViewProperties(vb, instance, citations);

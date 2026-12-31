@@ -2354,6 +2354,11 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
                 if (modified) return Refuse(target.Uri, "Str.CodeEditor.Msg.RenameUnsavedChanges");
             }
 
+            var wasSent = documentFor is null ? local is not null : server is not null;
+            // Opening its window sends it, and then the server's places are for HexIDE's text.
+            string RefusePlace() => wasSent || editor is not null ? Refuse(target.Uri)
+                : string.Format(localization.GetString("Str.CodeEditor.Msg.ClosedInAnotherEncoding"), editorService.DocumentNameForUri(target.Uri) ?? target.Uri);
+
             // Duplicate aliases and malformed ranges cannot be allowed to turn a checked answer into
             // a partial write. Resolve otherwise clamps positions, which is useful for other writers.
             if (prepared.Any(p => p.Identity == identity)) return Refuse(target.Uri);
@@ -2364,7 +2369,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
                 if (textEdit.NewText is null || !Valid(textEdit.Range.Start) || !Valid(textEdit.Range.End)
                     || textEdit.Range.End.Line < textEdit.Range.Start.Line
                     || (textEdit.Range.End.Line == textEdit.Range.Start.Line
-                        && textEdit.Range.End.Character < textEdit.Range.Start.Character)) return Refuse(target.Uri);
+                        && textEdit.Range.End.Character < textEdit.Range.Start.Character)) return RefusePlace();
             }
             var resolved = Resolve(document, target.Edits);
             for (var j = 1; j < resolved.Count; j++)
@@ -2373,6 +2378,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
                     module is not null && targetFormat.PrefixCarriesName(module)), c.Offset, c.Length)
                 && (codeAction || targetRules?.RenameMayWrite(document.Text, prefix.Length, resolved, c) != true)))
                 return Refuse(target.Uri);
+            if (!wasSent && resolved.Any(change => UnsentText.CanBeMeantForAnotherPlace(document, change, oldName))) return RefusePlace();
             prepared.Add((target.Uri, identity, resolved));
         }
 

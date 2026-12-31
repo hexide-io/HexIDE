@@ -641,6 +641,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Det går inte att tillämpa namnbytet på {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Det går inte att byta namn på {0}: versionen är inaktuell. Försök igen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Det går inte att byta namn på {0}: det finns osparade ändringar. Spara och försök igen.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} har inget öppet fönster, så språkservern kan ha läst det med en annan teckenkodning. Öppna det och försök igen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Namn ändrat i {0} moduler",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Det går inte att sätta en brytpunkt på den här raden",
     "Str.CodeEditor.Msg.NoWatchExpression": "Inget bevakningsuttryck är markerat",

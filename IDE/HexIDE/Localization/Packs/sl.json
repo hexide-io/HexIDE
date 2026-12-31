@@ -599,6 +599,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Preimenovanja ni mogoče uporabiti za {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Ni mogoče preimenovati {0}: različica je zastarela. Poskusite znova.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Ni mogoče preimenovati {0}: obstajajo neshranjene spremembe. Shranite in poskusite znova.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} nima odprtega okna, zato ga je jezikovni strežnik morda prebral v drugem kodiranju. Odprite ga in poskusite znova.",
     "Str.CodeEditor.Msg.RenamedInModules": "Preimenovano v {0} modulih",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "V tej vrstici ni mogoče nastaviti prekinitvene točke",
     "Str.CodeEditor.Msg.NoWatchExpression": "Izraz za nadzor ni izbran",

@@ -646,6 +646,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Kan ikke anvende omdøbning på {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kan ikke omdøbe {0}: versionen er forældet. Prøv igen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kan ikke omdøbe {0}: der er ændringer, som ikke er gemt. Gem og prøv igen.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} har ikke et åbent vindue, så sprogserveren kan have læst det i en anden tegnkodning. Åbn det, og prøv igen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Omdøbt i {0} moduler",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Der kan ikke sættes et breakpoint på denne linje",
     "Str.CodeEditor.Msg.NoWatchExpression": "Der er ikke valgt et overvågningsudtryk",

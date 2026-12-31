@@ -685,6 +685,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Přejmenování nelze použít na {0}.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nelze přejmenovat {0}: verze je zastaralá. Zkuste to znovu.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nelze přejmenovat {0}: existují neuložené změny. Uložte je a zkuste to znovu.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "{0} nemá otevřené okno, takže ho jazykový server mohl přečíst v jiném kódování. Otevřete ho a zkuste to znovu.",
     "Str.CodeEditor.Msg.RenamedInModules": "Přejmenováno v {0} modulech",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Na tomto řádku nelze nastavit zarážku",
     "Str.CodeEditor.Msg.NoWatchExpression": "Není vybrán žádný sledovaný výraz",

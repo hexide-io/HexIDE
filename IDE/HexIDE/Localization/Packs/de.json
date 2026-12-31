@@ -685,6 +685,7 @@
     "Str.CodeEditor.Msg.RenameDocumentRefused": "Umbenennung kann nicht auf {0} angewendet werden.",
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} kann nicht umbenannt werden: Die Version ist veraltet. Versuchen Sie es erneut.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} kann nicht umbenannt werden: Es gibt ungespeicherte Änderungen. Speichern Sie und versuchen Sie es erneut.",
+    "Str.CodeEditor.Msg.ClosedInAnotherEncoding": "Für {0} ist kein Fenster geöffnet, daher hat der Sprachserver den Text möglicherweise in einer anderen Codierung gelesen. Öffnen Sie es und versuchen Sie es erneut.",
     "Str.CodeEditor.Msg.RenamedInModules": "In {0} Modulen umbenannt",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "In dieser Zeile kann kein Haltepunkt gesetzt werden",
     "Str.CodeEditor.Msg.NoWatchExpression": "Kein Überwachungsausdruck ausgewählt",
