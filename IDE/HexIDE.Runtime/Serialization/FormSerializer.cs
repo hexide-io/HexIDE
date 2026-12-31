@@ -159,7 +159,7 @@ public class FormSerializer
                 while (preservedIndex < preserved.Count && before[preservedIndex] <= childIndex)
                     WriteVerbatimBlock(preserved[preservedIndex++]);
                 if (childIndex < children.Count)
-                    WriteComponentTree(children[childIndex], container.BaseClass is MenuComponentClass);
+                    WriteComponentTree(children[childIndex]);
             }
         }
 
@@ -173,7 +173,7 @@ public class FormSerializer
 
         // Begin/End maintain the indent level themselves, so recursing here is all the nesting needs:
         // VB6's three-space step per level falls out of it.
-        void WriteComponentTree(ComponentInstance component, bool isSubMenu)
+        void WriteComponentTree(ComponentInstance component)
         {
             if (!written.Add(component))
                 throw new InvalidOperationException(
@@ -188,7 +188,7 @@ public class FormSerializer
                 component.GetPropertyOrDefault(VBProperties.NameProperty)!,
                 unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
-            WriteAllProperties(vb, component, citations, EncodeTextRecord, isSubMenu, formFont: formFont);
+            WriteAllProperties(vb, component, citations, EncodeTextRecord, formFont: formFont);
             vb.EndSortedProperties();
             if (component.BaseClass is RichTextBoxComponentClass)
                 RichTextBoxPersistence.Write(vb, component, citations);
@@ -433,7 +433,7 @@ public class FormSerializer
         controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
 
     private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations,
-        Func<string, bool, byte[]?> encodeTextRecord, bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
+        Func<string, bool, byte[]?> encodeTextRecord, bool isFormRoot = false, VBFont? formFont = null)
     {
         var inBox = instance.BaseClass as InBoxComponentClass;
         var userControl = instance.BaseClass as UserControlComponentClass;
@@ -474,8 +474,6 @@ public class FormSerializer
                             ?? (position is >= 1 and <= 3 ? new[] { "", "Left", "Middle", "Right" }[position] : null));
                     continue;
                 }
-                if (prop == VBProperties.WindowListProperty && isSubMenu)
-                    continue;
                 if ((prop == VBProperties.EnabledProperty || prop == VBProperties.VisibleProperty) && Equals(value, true)
                     || prop == VBProperties.HelpContextIDProperty && Equals(value, 0))
                     continue;

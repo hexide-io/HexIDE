@@ -18,6 +18,42 @@ namespace HexIDE.Tests.ViewModels;
 // Measured sequence: https://github.com/hexide-io/HexIDE/issues/4141 (2026-11-16 oracle comment).
 public class MenuEditorViewModelTests
 {
+    // The save lost it there, whether it was read or ticked (#9355).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OK_leaves_WindowList_on_a_submenu_and_can_set_it_there(bool move)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
+        var form = new FormDeserializer().Deserialize(project, "VERSION 5.00\nBegin VB.Form Form1\n   Begin VB.Menu mnuWindow\n      Caption = \"Window\"\n"
+            + "      Begin VB.Menu mnuList\n         Caption = \"List\"\n         WindowList = -1\n      End\n"
+            + "      Begin VB.Menu mnuOther\n         Caption = \"Other\"\n      End\n   End\nEnd\nAttribute VB_Name = \"Form1\"\n",
+            Substitute.For<IDeserializeErrorSink>())!;
+        project.AddForm(form);
+        var windows = Substitute.For<IWindowManager>();
+        using var designer = new FormEditViewModel(null!, new EventBus(), Substitute.For<IProjectService>(),
+            Substitute.For<IEditorService>(), windows, Substitute.For<ISettingsService>(), new LocalizationService()).Initialize(form);
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            var editor = (MenuEditorViewModel)call[0];
+            editor.FlatMenu[1].IsWindowsList.Should().BeTrue();
+            editor.FlatMenu[2].IsWindowsList = true;
+            if (move)
+            {
+                editor.SelectedMenu = editor.FlatMenu[2];
+                editor.MoveUp();
+            }
+            return Task.FromResult(true);
+        });
+
+        await designer.EditMenu();
+
+        var text = new Vb6ProjectFileFormat().RenderForm(form, "Form1.frm").Text;
+        foreach (var name in new[] { "List", "Other" })
+            text.Should().MatchRegex($"Begin VB.Menu mnu{name} *\r\n *Caption *= *\"{name}\"\r\n *WindowList *= *-1 *'True\r\n");
+        text.IndexOf("mnuOther").Should().Match(at => at < text.IndexOf("mnuList") == move);
+    }
+
     // VB6 SP6 measurements: https://github.com/hexide-io/HexIDE/issues/853 (2026-11-23 table; oracle PR #5370).
     [AvaloniaTheory]
     [InlineData("mnuFile", null, "mnuFile", null, 0, "Menu control array element must have an index")]

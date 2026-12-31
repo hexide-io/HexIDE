@@ -39,20 +39,35 @@ public class MenuPropertyPersistenceTests
     }
 
     [Fact]
-    public void All_properties_follow_the_measured_order_and_submenu_WindowList_is_dropped()
+    public void All_properties_follow_the_measured_order()
     {
         var form = Read(" WindowList = -1\n Visible = 0\n Shortcut = ^O\n NegotiatePosition = 2\n Index = 0\n HelpContextID = 7\n Enabled = 0\n Checked = -1");
         var text = Save(form);
         var names = new[] { "Caption", "Checked", "Enabled", "HelpContextID", "Index", "NegotiatePosition", "Shortcut", "Visible", "WindowList" };
         names.Select(n => text.IndexOf(n, StringComparison.Ordinal)).Should().BeInAscendingOrder();
-        var parent = form.Components.Single(c => c.BaseClass is MenuComponentClass);
-        var child = new ComponentInstance(MenuComponentClass.Instance, "mnuChild");
-        child.SetProperty(VBProperties.WindowListProperty, true);
-        child.SetProperty(VBProperties.CaptionProperty, "Child");
-        parent.SetProperty(MenuComponentClass.SubItemsProperty, new List<ComponentInstance> { child });
-        form.UpdateComponents([.. form.Components, child]);
-        text = Save(form);
-        text.Split("WindowList").Should().HaveCount(2, "only the top-level menu retains WindowList");
-        text[(text.IndexOf("Begin VB.Menu mnuChild", StringComparison.Ordinal))..].Should().NotContain("WindowList");
+    }
+
+    // VB6 keeps it on a menu at any depth, and on any kind of form. With several, it keeps the last in the file and says nothing. Here all stay:
+    // losing a line that somebody set is worse than writing one that VB6 will pass over (measured, #9355).
+    [Theory]
+    [InlineData("Begin VB.Form F\n")]
+    [InlineData("Begin VB.Form F\n   MDIChild        =   -1  'True\n")]
+    [InlineData("Begin VB.MDIForm F\n")]
+    public void WindowList_stays_on_every_menu_that_has_it(string root)
+    {
+        for (var set = 0; set < 32; set++)
+        {
+            string Menu(int one, string name, int depth, string inside = "")
+            {
+                var indent = new string(' ', 3 * depth);
+                return $"{indent}Begin VB.Menu {name} \n{indent}   Caption         =   \"{name}\"\n"
+                    + ((set >> one & 1) == 1 ? $"{indent}   WindowList      =   -1  'True\n" : "") + inside + $"{indent}End\n";
+            }
+            var menus = Menu(0, "mnuWindow", 1, Menu(1, "mnuList", 2, Menu(2, "mnuInner", 3)) + Menu(3, "mnuOther", 2)) + Menu(4, "mnuHelp", 1);
+            var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
+                "VERSION 5.00\n" + root + menus + "End\nAttribute VB_Name = \"F\"\n", Substitute.For<IDeserializeErrorSink>())!;
+
+            Save(form).Should().Contain(menus);
+        }
     }
 }
