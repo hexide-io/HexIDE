@@ -967,6 +967,7 @@ added afterwards.
 - [A menu shortcut's key events (2026-11-23, #5011, `/make`, SP6)](when-a-menus-click-is-raised.md#a-menu-shortcuts-key-events-2026-11-23-5011-make-sp6)
 - [Choosing a menu item leaves Checked to the program (2026-10-18, #1158; measured by #1159)](choosing-a-menu-item-leaves-checked-to-the-program.md#choosing-a-menu-item-leaves-checked-to-the-program-2026-10-18-1158-measured-by-1159)
 - [What VB6 writes for a menu in a .frm (2026-11-16, #4141, IDE)](what-vb6-writes-for-a-menu-in-a-frm.md#what-vb6-writes-for-a-menu-in-a-frm-2026-11-16-4141-ide)
+- [WindowList on any menu, and on several (2026-12-31, #9355, IDE)](what-vb6-writes-for-a-menu-in-a-frm.md#windowlist-on-any-menu-and-on-several-2026-12-31-9355-ide)
 - [SetFocus (2026-10-15, #1061)](setfocus.md#setfocus-2026-10-15-1061)
 - [Where the focus goes when its control is disabled, hidden or unloaded (2026-12-23, #7978, `/make`, native and p-code, SP6)](setfocus.md#where-the-focus-goes-when-its-control-is-disabled-hidden-or-unloaded-2026-12-23-7978-make-native-and-p-code-sp6)
 - [Validate, and leaving a control (2026-12-23, #7947 and #7948)](validate-and-leaving-a-control.md#validate-and-leaving-a-control-2026-12-23-7947-and-7948)
