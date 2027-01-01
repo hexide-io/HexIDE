@@ -758,7 +758,7 @@ Ja. 60-2002	-
 26 Augus. 01	-	2001-08-26=da-DK,de-DE,en-GB,en-US,nb-NO,nl-NL	2026-08-01=en-CA,en-ZA,hu-HU,ja-JP,ko-KR,sv-SE,zh-CN
 1999-76  30	-
 13:05:06 9pm	-
-26 Feb	2026-02-26	-=cs-CZ,el-GR,fi-FI,fr-FR,pl-PL,pt-BR,pt-PT,ru-RU,tr-TR
+26 Feb	year-02-26	-=cs-CZ,el-GR,fi-FI,fr-FR,pl-PL,pt-BR,pt-PT,ru-RU,tr-TR
 26. 30 jun	-	2030-06-26=de-DE,nb-NO
 991899.1	-	8859-01-01=!cs-CZ,!de-DE,!fi-FI,!nb-NO,!pl-PL,!ru-RU,!tr-TR
 0 976	-
@@ -1744,7 +1744,7 @@ Tues 76-Dec, 2026	-
 0. Sept7628	-
 1. 6  60	-	1960-01-06=hu-HU	1960-06-01=cs-CZ,de-DE,fi-FI,nb-NO,pl-PL,ru-RU,tr-TR
 1212 13. AM	-
-26  Jan	2026-01-26	-=cs-CZ,el-GR,es-ES,fi-FI,it-IT,pl-PL,ru-RU,tr-TR
+26  Jan	year-01-26	-=cs-CZ,el-GR,es-ES,fi-FI,it-IT,pl-PL,ru-RU,tr-TR
 26, 60  9999	-
 30 365. 29	-
 1:5 PM	T13:05:00
@@ -2270,11 +2270,11 @@ sunday. 60 / Sep. 01	-
 29. 99  1899	-
 May 2002, 365	-
 31-05  28 9 A	2028-05-31 09:00:00	2031-05-28 09:00:00=en-CA,en-US,en-ZA,hu-HU,ja-JP,ko-KR,sv-SE,zh-CN
-26. 12	-	2026-12-26=cs-CZ,de-DE,fi-FI,hu-HU,nb-NO,pl-PL,ru-RU,tr-TR
+26. 12	-	year-12-26=cs-CZ,de-DE,fi-FI,hu-HU,nb-NO,pl-PL,ru-RU,tr-TR
 09  32/09 24:00 AM	-
 2.99.26	-
 13 / 3126	-
-26 December	-	2026-12-26=da-DK,en-CA,en-GB,en-US,en-ZA,hu-HU,ja-JP,ko-KR,nl-NL,sv-SE,zh-CN
+26 December	-	year-12-26=da-DK,en-CA,en-GB,en-US,en-ZA,hu-HU,ja-JP,ko-KR,nl-NL,sv-SE,zh-CN
 32  99 Mar	-
 45-2026 12	-
 30  2002.Mar	-	2002-03-30=nb-NO,pl-PL,tr-TR	2002-11-30=fi-FI
@@ -6447,7 +6447,7 @@ PM 1:05 2026/1/5	2026-01-05 13:05:00
 100, 2002 - 11	-
 9pm 8-11	year-11-08 21:00:00	2009-08-11=ja-JP,ko-KR,zh-TW	year-08-11 21:00:00=lt-LT
 10 - декември 9999	=	9999-12-10=bg-BG
-26, март	=	2026-03-26=bg-BG
+26, март	=	year-03-26=bg-BG
 365. 14,1	-
 11 март	=	year-03-11=bg-BG
 32 - 26/14 13:05:06 PM	-
@@ -6585,7 +6585,7 @@ PM 1:05 2026/1/5	2026-01-05 13:05:00
 50-юни,50 9.5P	=	-=bg-BG
 9999  100  19	-
 1899. яну,	=	-=bg-BG
-февруа. 26	=	2026-02-26=bg-BG
+февруа. 26	=	year-02-26=bg-BG
 45 100  31 0:05AM	-
 76.юни 7:60pm.	=	-=bg-BG
 9, 13  2026	2026-09-13
@@ -6991,7 +6991,7 @@ PM 1:05 2026/1/5	2026-01-05 13:05:00
 76 28 1:05	-
 декември-07	=	year-12-07=bg-BG
 февруари, 5	=	year-02-05=bg-BG
-02/26	2026-02-26
+02/26	year-02-26
 март/1, 13:05:06P	=	-=bg-BG
 2002,76.9999, 00:00:30 PM	-
 9 30.2 - 9 AM	-	2002-09-30 09:00:00=hr-HR
@@ -7079,7 +7079,7 @@ PM 1:05 2026/1/5	2026-01-05 13:05:00
 76,14 2002, 1:05P	-
 1899.2002 - ноемвр	=	-=bg-BG
 5,45 / 31	-
-1.26 1:05 PM	2026-01-26 13:05:00	-=en-GB,id-ID,ja-JP,ko-KR,lt-LT,sk-SK,sl-SI,zh-TW
+1.26 1:05 PM	year-01-26 13:05:00	-=en-GB,id-ID,ja-JP,ko-KR,lt-LT,sk-SK,sl-SI,zh-TW
 02. 60. 99, 50	-
 49, 3-26	2049-03-26
 9 - 365-11	-
@@ -7105,7 +7105,7 @@ PM 1:05 2026/1/5	2026-01-05 13:05:00
 26. януари - 2026	=	2026-01-26=bg-BG
 11. 45-юли	=	2045-07-11=bg-BG
 28-100	-
-май. 26	=	2026-05-26=bg-BG
+май. 26	=	year-05-26=bg-BG
 14. 2026,99 9	-
 13. октомври	=	year-10-13=bg-BG
 05-януари.76 - 13:05:06pm	=	-=bg-BG
@@ -7551,7 +7551,7 @@ Mai - 08,30	=	2030-05-08=de-CH,de-DE
 Apr-04	=	year-04-04=de-CH,de-DE,en-GB,id-ID
 0:05 49 November	=	2049-11-01 00:05:00=de-CH,de-DE,en-GB,id-ID
 10 - Dezember 9999	=	9999-12-10=de-CH,de-DE
-26, März	=	2026-03-26=de-CH,de-DE
+26, März	=	year-03-26=de-CH,de-DE
 11 März	=	year-03-11=de-CH,de-DE
 13  November	=	year-11-13=de-CH,de-DE,en-GB,id-ID
 32 - August.	=	-=de-CH,de-DE	2032-08-01=en-GB
@@ -7624,7 +7624,7 @@ Mai.20.1899	=	1899-05-20=de-CH,de-DE
 Au. 31.13 - 13:05:06 PM,	=	-=de-CH,de-DE,en-GB
 50-Juni,50 9.5P	=	-=de-CH,de-DE,id-ID
 1899. Jan,	=	-=de-CH,de-DE,en-GB,id-ID
-Februa. 26	=	2026-02-26=de-CH,de-DE,en-GB,id-ID
+Februa. 26	=	year-02-26=de-CH,de-DE,en-GB,id-ID
 76.Juni 7:60pm.	=	-=de-CH,de-DE,id-ID
 49-Ju-1	=	-=de-CH,de-DE,en-GB,id-ID
 00 / Okto	=	2000-10-01=de-CH,de-DE,id-ID
@@ -7874,7 +7874,7 @@ Juli,14	=	year-07-14=de-CH,de-DE,id-ID
 Augus/00	=	2000-08-01=de-CH,de-DE,en-GB
 26. Januar - 2026	=	2026-01-26=de-CH,de-DE
 11. 45-Juli	=	-=id-ID	2045-07-11=de-CH,de-DE
-Mai. 26	=	2026-05-26=de-CH,de-DE
+Mai. 26	=	year-05-26=de-CH,de-DE
 13. Oktober	=	-=id-ID	year-10-13=de-CH,de-DE
 05-Januar.76 - 13:05:06pm	=	-=de-CH,de-DE
 99  Dezember	=	1999-12-01=de-CH,de-DE
@@ -8127,7 +8127,7 @@ May - 08,30	=	2030-05-08=en-GB
 76. June-45 9pm	=	-=en-GB
 31 / July 23:05 PM	=	year-07-31 23:05:00=en-GB
 10 - December 9999	=	9999-12-10=en-GB
-26, Marc	=	2026-03-26=en-GB
+26, Marc	=	year-03-26=en-GB
 11 March	=	year-03-11=en-GB
 32. February/76	=	-=en-GB
 31  June/13 - 10.30AM	=	-=en-GB
@@ -8295,7 +8295,7 @@ July,14	=	year-07-14=en-GB
 9999. Mar-100	=	-=en-GB,id-ID
 26. January - 2026	=	-=en-GB
 11. 45-July	=	-=en-GB
-May. 26	=	2026-05-26=en-GB
+May. 26	=	year-05-26=en-GB
 13. October	=	-=en-GB
 05-January.76 - 13:05:06pm	=	-=en-GB
 99  December	=	1999-12-01=en-GB
@@ -8656,7 +8656,7 @@ mai - 08,30	=	2030-05-08=et-EE,ro-RO
 apr-04	=	year-04-04=et-EE,is-IS,ro-RO,sk-SK,sl-SI
 0:05 49 november	=	2049-11-01 00:05:00=et-EE,sk-SK,sl-SI
 10 - detsember 9999	=	9999-12-10=et-EE
-26, märt	=	2026-03-26=et-EE
+26, märt	=	year-03-26=et-EE
 11 märts	=	year-03-11=et-EE
 13  november	=	year-11-13=et-EE,sk-SK,sl-SI
 32 - august.	=	-=et-EE,ro-RO,sk-SK
@@ -8729,7 +8729,7 @@ mai.20.1899	=	1899-05-20=et-EE,ro-RO
 au. 31.13 - 13:05:06 PM,	=	-=et-EE,ro-RO,sk-SK
 50-juuni,50 9.5P	=	-=et-EE
 1899. jaa,	=	-=et-EE
-veebru. 26	=	2026-02-26=et-EE
+veebru. 26	=	year-02-26=et-EE
 76.juuni 7:60pm.	=	-=et-EE
 49-ju-1	=	-=et-EE,sl-SI
 00 / okto	=	2000-10-01=et-EE,sl-SI
@@ -8979,7 +8979,7 @@ juuli,14	=	year-07-14=et-EE
 augus/00	=	2000-08-01=et-EE,ro-RO,sk-SK
 26. jaanuar - 2026	=	2026-01-26=et-EE
 11. 45-juuli	=	2045-07-11=et-EE
-mai. 26	=	2026-05-26=et-EE,ro-RO
+mai. 26	=	year-05-26=et-EE,ro-RO
 13. oktoober	=	year-10-13=et-EE
 05-jaanuar.76 - 13:05:06pm	=	-=et-EE
 99  detsember	=	1999-12-01=et-EE
@@ -9374,7 +9374,7 @@ svibanj - 08,30	=	2030-05-08=hr-HR
 tra-04	=	year-04-04=hr-HR
 0:05 49 studeni	=	2049-11-01 00:05:00=hr-HR
 10 - prosinac 9999	=	9999-12-10=hr-HR
-26, ožuj	=	2026-03-26=hr-HR
+26, ožuj	=	year-03-26=hr-HR
 11 ožujak	=	year-03-11=hr-HR
 13  studeni	=	year-11-13=hr-HR
 32 - kolovoz.	=	-=hr-HR
@@ -9446,7 +9446,7 @@ sviba.20.1899	=	1899-05-20=hr-HR
 ko. 31.13 - 13:05:06 PM,	=	-=hr-HR
 50-lipan,50 9.5P	=	-=hr-HR
 1899. sij,	=	-=hr-HR
-veljač. 26	=	2026-02-26=hr-HR
+veljač. 26	=	year-02-26=hr-HR
 76.lipan 7:60pm.	=	-=hr-HR
 49-li-1	=	-=hr-HR
 00 / list	=	2000-10-01=hr-HR
@@ -9695,7 +9695,7 @@ srpanj,14	=	year-07-14=hr-HR
 kolov/00	=	2000-08-01=hr-HR
 26. siječanj - 2026	=	2026-01-26=hr-HR
 11. 45-srpanj	=	2045-07-11=hr-HR
-svibanj. 26	=	2026-05-26=hr-HR
+svibanj. 26	=	year-05-26=hr-HR
 13. listopad	=	year-10-13=hr-HR
 05-siječan.76 - 13:05:06pm	=	1976-01-05 13:05:06=hr-HR
 99  prosinac	=	1999-12-01=hr-HR
@@ -9895,7 +9895,7 @@ Mei - 08,30	=	2030-05-08=id-ID
 13:05:06 26, 29. Des	=	-=id-ID
 365,Januari. 100	=	-=id-ID
 10 - Desember 9999	=	9999-12-10=id-ID
-26, Mare	=	2026-03-26=id-ID
+26, Mare	=	year-03-26=id-ID
 11 Maret	=	year-03-11=id-ID
 32 - Agustus.	=	2032-08-01=id-ID
 32. Februari/76	=	-=id-ID
@@ -10017,7 +10017,7 @@ Januari  2	=	year-01-02=id-ID
 03,Februari  76 10:30 PM	=	1976-02-03 22:30:00=id-ID
 Agust/00	=	2000-08-01=id-ID
 26. Januari - 2026	=	-=id-ID
-Mei. 26	=	2026-05-26=id-ID
+Mei. 26	=	year-05-26=id-ID
 05-Januari.76 - 13:05:06pm	=	-=id-ID
 99  Desember	=	1999-12-01=id-ID
 Agus 28-49	=	2049-08-28=id-ID
@@ -10334,7 +10334,7 @@ maí - 08,30	=	2030-05-08=is-IS
 365. nóvembe 8 23:05 A	=	0365-11-08 23:05:00=is-IS
 0:05 49 nóvember	=	2049-11-01 00:05:00=is-IS
 10 - desember 9999	=	9999-12-10=is-IS
-26, mars	=	2026-03-26=is-IS
+26, mars	=	year-03-26=is-IS
 11 mars	=	year-03-11=is-IS
 13  nóvember	=	year-11-13=is-IS
 32 - ágúst.	=	-=is-IS
@@ -10392,7 +10392,7 @@ maí.20.1899	=	1899-05-20=is-IS
 ág. 31.13 - 13:05:06 PM,	=	-=is-IS
 50-júní,50 9.5P	=	-=is-IS
 1899. jan,	=	-=is-IS,sk-SK,sl-SI
-febrúa. 26	=	2026-02-26=is-IS
+febrúa. 26	=	year-02-26=is-IS
 76.júní 7:60pm.	=	-=is-IS
 49-jú-1	=	-=is-IS,sk-SK
 00 / októ	=	2000-10-01=is-IS,sk-SK
@@ -10600,7 +10600,7 @@ júlí,14	=	year-07-14=is-IS
 ágúst/00	=	2000-08-01=is-IS
 26. janúar - 2026	=	2026-01-26=is-IS
 11. 45-júlí	=	2045-07-11=is-IS
-maí. 26	=	2026-05-26=is-IS
+maí. 26	=	year-05-26=is-IS
 13. október	=	year-10-13=is-IS,sk-SK
 05-janúar.76 - 13:05:06pm	=	-=is-IS
 99  desember	=	1999-12-01=is-IS
@@ -12298,7 +12298,7 @@ gegužė - 08,30	=	2008-05-30=lt-LT
 bal-04	=	year-04-04=lt-LT
 0:05 49 lapkritis	=	2049-11-01 00:05:00=lt-LT
 10 - gruodis 9999	=	9999-12-10=lt-LT
-26, kova	=	2026-03-26=lt-LT
+26, kova	=	year-03-26=lt-LT
 11 kovas	=	year-03-11=lt-LT
 13  lapkritis	=	year-11-13=lt-LT
 32 - rugpjūtis.	=	2032-08-01=lt-LT
@@ -12370,7 +12370,7 @@ geguž.20.1899	=	-=lt-LT
 ru. 31.13 - 13:05:06 PM,	=	-=lt-LT
 50-birže,50 9.5P	=	-=lt-LT
 1899. sau,	=	-=lt-LT
-vasari. 26	=	2026-02-26=lt-LT
+vasari. 26	=	year-02-26=lt-LT
 76.birže 7:60pm.	=	-=lt-LT
 49-bi-1	=	-=lt-LT
 00 / spal	=	2000-10-01=lt-LT
@@ -12619,7 +12619,7 @@ liepa,14	=	year-07-14=lt-LT
 rugpj/00	=	2000-08-01=lt-LT
 26. sausis - 2026	=	-=lt-LT
 11. 45-liepa	=	-=lt-LT
-gegužė. 26	=	2026-05-26=lt-LT
+gegužė. 26	=	year-05-26=lt-LT
 13. spalis	=	-=lt-LT
 05-sausis.76 - 13:05:06pm	=	-=lt-LT
 99  gruodis	=	1999-12-01=lt-LT
@@ -12917,7 +12917,7 @@ iunie  11, 14	=	2014-06-11=ro-RO
 365. noiembr 8 23:05 A	=	0365-11-08 23:05:00=ro-RO
 0:05 49 noiembrie	=	2049-11-01 00:05:00=ro-RO
 10 - decembrie 9999	=	9999-12-10=ro-RO
-26, mart	=	2026-03-26=ro-RO
+26, mart	=	year-03-26=ro-RO
 11 martie	=	year-03-11=ro-RO
 13  noiembrie	=	year-11-13=ro-RO
 32. februarie/76	=	-=ro-RO
@@ -12961,7 +12961,7 @@ iunie/12 - 100	=	0100-06-12=ro-RO
 76 / septembrie.	=	-=ro-RO
 50-iunie,50 9.5P	=	-=ro-RO
 1899. ian,	=	-=ro-RO
-februa. 26	=	2026-02-26=ro-RO,sl-SI
+februa. 26	=	year-02-26=ro-RO,sl-SI
 76.iunie 7:60pm.	=	-=ro-RO
 49-iu-1	=	-=ro-RO
 00 / octo	=	2000-10-01=ro-RO
@@ -13313,7 +13313,7 @@ máj - 08,30	=	2030-05-08=sk-SK
 76. jún-45 9pm	=	-=sk-SK
 31 / júl 23:05 PM	=	year-07-31 23:05:00=sk-SK
 10 - december 9999	=	9999-12-10=sk-SK,sl-SI
-26, mare	=	2026-03-26=sk-SK,sl-SI
+26, mare	=	year-03-26=sk-SK,sl-SI
 11 marec	=	year-03-11=sk-SK,sl-SI
 32. február/76	=	-=sk-SK
 31  jún/13 - 10.30AM	=	-=sk-SK
@@ -13347,7 +13347,7 @@ máj 30 - 2002	=	2002-05-30=sk-SK
 jún/12 - 100	=	0100-06-12=sk-SK
 máj.20.1899	=	-=sk-SK
 50-jún,50 9.5P	=	-=sk-SK
-februá. 26	=	2026-02-26=sk-SK
+februá. 26	=	year-02-26=sk-SK
 76.jún 7:60pm.	=	-=sk-SK
 9.5 A 31 - január,50	=	1950-01-31 09:05:00=sk-SK
 49 má	=	-=sk-SK
@@ -13448,7 +13448,7 @@ júl,14	=	year-07-14=sk-SK
 03,február  76 10:30 PM	=	1976-02-03 22:30:00=sk-SK
 26. január - 2026	=	2026-01-26=sk-SK
 11. 45-júl	=	2045-07-11=sk-SK
-máj. 26	=	2026-05-26=sk-SK
+máj. 26	=	year-05-26=sk-SK
 05-január.76 - 13:05:06pm	=	-=sk-SK
 99  december	=	1999-12-01=sk-SK,sl-SI
 1899 - marec 49 - 23:05	=	-=sk-SK,sl-SI
@@ -13788,7 +13788,7 @@ julij,14	=	year-07-14=sl-SI
 avgus/00	=	2000-08-01=sl-SI
 26. januar - 2026	=	2026-01-26=sl-SI
 11. 45-julij	=	2045-07-11=sl-SI
-maj. 26	=	2026-05-26=sl-SI
+maj. 26	=	year-05-26=sl-SI
 13. oktober	=	year-10-13=sl-SI
 05-januar.76 - 13:05:06pm	=	-=sl-SI
 avgu 28-49	=	2049-08-28=sl-SI
@@ -14170,7 +14170,7 @@ avg. 365	=	0365-08-01=sl-SI
 кві-04	=	year-04-04=uk-UA
 0:05 49 листопад	=	2049-11-01 00:05:00=uk-UA
 10 - грудень 9999	=	9999-12-10=uk-UA
-26, бере	=	2026-03-26=uk-UA
+26, бере	=	year-03-26=uk-UA
 11 березен	=	year-03-11=uk-UA
 13  листопад	=	year-11-13=uk-UA
 32 - серпень.	=	-=uk-UA
@@ -14243,7 +14243,7 @@ avg. 365	=	0365-08-01=sl-SI
 се. 31.13 - 13:05:06 PM,	=	-=uk-UA
 50-черве,50 9.5P	=	-=uk-UA
 1899. січ,	=	-=uk-UA
-лютий. 26	=	2026-02-26=uk-UA
+лютий. 26	=	year-02-26=uk-UA
 76.черве 7:60pm.	=	-=uk-UA
 49-че-1	=	-=uk-UA
 00 / жовт	=	2000-10-01=uk-UA
@@ -14493,7 +14493,7 @@ avg. 365	=	0365-08-01=sl-SI
 серпе/00	=	2000-08-01=uk-UA
 26. січень - 2026	=	2026-01-26=uk-UA
 11. 45-липень	=	2045-07-11=uk-UA
-травень. 26	=	2026-05-26=uk-UA
+травень. 26	=	year-05-26=uk-UA
 13. жовтень	=	year-10-13=uk-UA
 05-січень.76 - 13:05:06pm	=	-=uk-UA
 99  грудень	=	1999-12-01=uk-UA
