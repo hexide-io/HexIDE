@@ -187,6 +187,9 @@ public partial class MainViewViewModel : ObservableObject
         ? ExternalDebugger.State == HexIDE.Dap.DapSessionState.Stopped
         : debugController.State == DebugState.Paused;
 
+    /// <summary>A program runs and isn't stopped at a statement, so its windows take what's typed into them.</summary>
+    internal bool IsProgramTakingInput => IsProgramRunning && !IsInBreakMode;
+
     // The runner's IsRunning counts an external session as running until its cleanup ends, which can be seconds
     // after End when an adapter doesn't answer disconnect (#2965), so while one is active its state decides.
     private bool IsProgramRunning => ExternalDebugger?.IsActive == true
