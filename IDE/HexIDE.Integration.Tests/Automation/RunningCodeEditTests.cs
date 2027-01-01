@@ -148,6 +148,94 @@ public class RunningCodeEditTests : IAsyncDisposable
         }
     }
 
+    // A run puts the designers away, and the code behind one came to the front and asked for the keyboard. It got it a moment after the
+    // program's form had come up, so what was typed for the program went into its code.
+    [AvaloniaTheory]
+    [InlineData("designer", "")]
+    [InlineData("designer", "the IDE")]
+    [InlineData("designer", "its Immediate window")]
+    [InlineData("code", "")]
+    [InlineData("Properties", "")]
+    public async Task What_is_typed_into_the_form_of_a_run_stays_out_of_the_code(string before, string clickedLater)
+    {
+        var setup = Composition;
+        var window = ToolbarAutomationNameTests.ShowMainView();
+        var view = (MainView)window.Content!;
+        view.DataTemplates.Add(new ViewLocator());
+        view.DataContext = setup.Root;
+        var previousMain = Static.MainView;
+        Static.MainView = view;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        project.AddForm(form);
+        form.UpdateCode(form.Code + "\r\nPrivate Sub Form_KeyPress(KeyAscii As Integer)\r\nDebug.Print Chr(KeyAscii)\r\nEnd Sub\r\n");
+        setup.ProjectManager.AddProject(project);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        VBFormRuntime? program = null;
+        using var opens = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((opened, _) =>
+        {
+            program = opened;
+            WindowActivationTests.Leave(window);
+            WindowActivationTests.Active(opened, true);
+        });
+        try
+        {
+            foreach (var tab in setup.DocumentDockService.AllTabs.ToArray())
+                setup.DocumentDockService.TryCloseAny(t => ReferenceEquals(t, tab));
+            setup.EditorService.EditCode(form);
+            if (before == "designer") setup.EditorService.EditForm(form);
+            setup.Root.SetToolWindowVisible("Immediate", true).Error.Should().BeNull();
+            setup.Root.OpenPropertiesTool();
+            await SettleFocus();
+            window.UpdateLayout();
+            await SettleFocus();
+            Control start = before switch
+            {
+                "designer" => view.GetVisualDescendants().OfType<HexIDE.VisualDesigner.FormEditView>().Single(v => v.IsEffectivelyVisible)
+                    .FindControl<Control>("FormContainer")!,
+                "code" => Code(),
+                _ => view.GetVisualDescendants().OfType<HexIDE.VisualDesigner.Views.PropertiesToolView>().Single(v => v.IsEffectivelyVisible)
+                    .GetVisualDescendants().OfType<TextBox>().First(i => i.IsEffectivelyVisible),
+            };
+            start.Focus().Should().BeTrue();
+
+            setup.ProjectRunnerService.RunProject(project);
+            await SettleFocus();
+            window.UpdateLayout();
+            await SettleFocus();
+            program.Should().NotBeNull("the premise: it runs");
+            var source = Code().Document.Text;
+            program!.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+            program.KeyTextInput("a");
+            await SettleFocus();
+
+            Code().Document.Text.Should().Be(source);
+            string.Concat(printed).Trim().Should().Be("a");
+
+            if (clickedLater == "") return;
+            WindowActivationTests.Leave(program);
+            WindowActivationTests.Active(window, true);
+            var immediate = view.GetVisualDescendants().OfType<HexIDE.Tools.ImmediateToolView>().Single(v => v.IsEffectivelyVisible)
+                .GetVisualDescendants().OfType<TextEditor>().First().TextArea;
+            if (clickedLater != "the IDE") immediate.Focus().Should().BeTrue();
+            await SettleFocus();
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(clickedLater == "the IDE" ? Code() : immediate);
+
+            AvaloniaEdit.Editing.TextArea Code() =>
+                view.GetVisualDescendants().OfType<HexIDE.Forms.Views.CodeEditorView>().Single(v => v.IsEffectivelyVisible).ActiveTextArea;
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            setup.ProjectRunnerService.EndProject();
+            await SettleFocus();
+            setup.ProjectManager.UnloadAllProjects();
+            window.Close();
+            Static.MainView = previousMain;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("immediate", false, false)]
     [InlineData("locals", false, false)]

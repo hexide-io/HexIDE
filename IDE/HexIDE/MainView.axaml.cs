@@ -335,6 +335,16 @@ public partial class MainView : UserControl
             window.Activated += FocusOnceAnswered;
             return;
         }
+        // A program's form that has come up since keeps it too, or what's typed for the program goes into its code. The pane gets it
+        // when the IDE is in front again, unless somebody has clicked into another one.
+        if (TopLevel.GetTopLevel(this) is Window { IsActive: false } ide && _focusOwner?.IsProgramTakingInput == true
+            && !ide.OwnedWindows.Any(owned => owned.IsActive && RunningProgram.Current.Form(owned) is not { IsRunning: true }))
+        {
+            _pendingOnlyIfLost = true;
+            ide.Activated -= FocusOnceAnswered;
+            ide.Activated += FocusOnceAnswered;
+            return;
+        }
         // Dock takes the view of a pane that has gone out a little later, and it has the keyboard until then.
         if (_pendingOnlyIfLost && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
             && !ReferenceEquals(focused, this) && !(PaneOf(focused) is { } pane && _focusOwner?.IsInLayout(pane) == false))
