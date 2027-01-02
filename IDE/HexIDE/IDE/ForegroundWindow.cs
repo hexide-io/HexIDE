@@ -272,7 +272,9 @@ public static class ForegroundWindow
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime lifetime)
         {
             var floating = lifetime.Windows.Where(w => w.IsVisible && MainViewViewModel.DockFactory.IsToolHostWindow(w)
-                && MainViewViewModel.DockFactory.FloatingTools(w).Any(t => FailedTool(error, t.Key, t.Title)));
+                && MainViewViewModel.DockFactory.FloatingTools(w).Any(t => FailedTool(error, t.Key, t.Title)
+                    // The panes around the tool can have gone with it, and then an earlier step of the path fails (#9463).
+                    || path.Contains("[Tool." + t.Key + "]", StringComparison.Ordinal)));
             var hints = floating.Select(w => $"window: \"{w.Title}\"" + FloatingKeys(w)).ToList();
             if (hints.Count > 0)
                 return (null, $"{error}. Tools are floating in separate IDE windows: {string.Join(", ", hints)}. "

@@ -1000,6 +1000,7 @@ public partial class MainViewViewModel : ObservableObject
             placedAsAsked.UnionWith(m.Tools.Where(t => t.AskedForDocuments).Select(t => t.Key));
             frontWhenSaved = m.Topology is { } tree ? FrontTabOf(tree) : null;
             closedSlots.Clear();
+            emptiedRow = null;
             restoredWindows.Clear();
             restoredProportions.Clear();
             pendingToolDocks.Clear();
@@ -1328,16 +1329,32 @@ public partial class MainViewViewModel : ObservableObject
 
         // The bottom tools' home: side by side under the documents, each at the row's full height, as VB6 opens its debugger
         // windows (measured, #8495). One under another, four of them had a row or two each. A saved height of 0 or none is the usual one.
-        private ProportionalDock MakeBottomRow(double? height) => new()
+        // There's only ever one row: a closed window comes back to it, so the one that went with its last window is used again, at its height.
+        private ProportionalDock MakeBottomRow(double? height)
         {
-            Orientation = Orientation.Horizontal,
-            Proportion = height is > 0 ? height.Value : LayoutManifest.DefaultBottomHeight,
-            CanClose = false,
-            CanFloat = false,
-            IsCollapsable = false,
-            Context = LayoutManifest.BottomRow,
-            VisibleDockables = CreateList<IDockable>(),
-        };
+            if (emptiedRow is { } row && liveLayout is not null && FindContainer(liveLayout, row) is null) return row;
+            return new()
+            {
+                Orientation = Orientation.Horizontal,
+                Proportion = height is > 0 ? height.Value : LayoutManifest.DefaultBottomHeight,
+                CanClose = false,
+                CanFloat = false,
+                IsCollapsable = false,
+                Context = LayoutManifest.BottomRow,
+                VisibleDockables = CreateList<IDockable>(),
+            };
+        }
+
+        private ProportionalDock? emptiedRow;
+
+        // The row stays for a single window, where Dock would take it out. With its last window it goes, or its height stays empty (#9463).
+        public override void CollapseDock(IDock dock)
+        {
+            var row = (dock.Context as string) == LayoutManifest.BottomRow ? dock as ProportionalDock : null;
+            if (row is { VisibleDockables: not { Count: > 0 } }) (emptiedRow = row).IsCollapsable = true;
+            base.CollapseDock(dock);
+            if (row is not null) row.IsCollapsable = false;
+        }
 
         private IToolDock MakeToolDock(Tool tool, Alignment alignment, double? proportion)
         {

@@ -104,6 +104,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ArchiveProjectStructureTests.cs` | split |
 | `Views/BattleshipFormsDemoTests.cs` | split |
 | `Views/BeginOrderTests.cs` | split |
+| `Views/BottomRowGivesItsRoomBackTests.cs` | split |
 | `Views/BoxKeyUpTests.cs` | split |
 | `Views/BrandWindowIconTests.cs` | split |
 | `Views/CallHierarchyTests.cs` | split |
